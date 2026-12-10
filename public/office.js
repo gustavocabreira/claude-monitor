@@ -66,11 +66,7 @@ export function createOffice(container, { onSelect, onHover }) {
     return new Map(list.map(s => [s.id, cnt.get((s.project || '') + '|' + base(s)) > 1 ? `${base(s)} #${String(s.id).slice(0, 4)}` : base(s)]));
   }
   // relevante = mostra no mapa; o resto vai para a fila de inativas
-  function isActive(s, selectedId, now) {
-    if (s.id === selectedId) return true; if (s.status === 'ended') return false;
-    if (s.status === 'busy' || s.status === 'waiting' || (s.agentsRunning || 0) > 0) return true;
-    return (s.agentCount || 0) > 0 && now - (s.lastTs || 0) < 15 * 60e3;
-  }
+  function isActive(s, selectedId) { return s.id === selectedId || s.status !== 'ended'; }   // Claude vivo (mesmo ocioso) fica no mapa; encerradas vão para a fila
 
   function build(active, info) {
     rooms = []; groups = [];
@@ -108,8 +104,8 @@ export function createOffice(container, { onSelect, onHover }) {
   }
 
   function update(sessions, selectedId) {
-    selId = selectedId; const now = Date.now();
-    const active = sessions.filter(s => isActive(s, selectedId, now));
+    selId = selectedId;
+    const active = sessions.filter(s => isActive(s, selectedId));
     inactive = sessions.filter(s => !active.includes(s)).sort((a, b) => (b.lastTs || 0) - (a.lastTs || 0));
     const info = new Map(active.map(s => [s.id, assign(s)])), names = nameOf(active);
     const key = active.map(s => `${s.id}|${s.project}|${names.get(s.id)}|${info.get(s.id).rows}|${info.get(s.id).cols}`).join(',');
@@ -299,7 +295,7 @@ export function createOffice(container, { onSelect, onHover }) {
     }
     ctx.restore();
     drawChips();
-    if (!rooms.length) { ctx.fillStyle = css(K.t3); ctx.font = '14px ui-sans-serif, system-ui'; ctx.textAlign = 'center'; ctx.fillText('Nenhuma sessão para mostrar', W / 2, H / 2); }
+    if (!rooms.length) { ctx.fillStyle = css(K.t3); ctx.font = '14px ui-sans-serif, system-ui'; ctx.textAlign = 'center'; ctx.fillText(inactive.length ? 'Nenhuma sessão aberta — veja as encerradas abaixo' : 'Nenhuma sessão para mostrar', W / 2, H / 2); }
   }
 
   // ───────── interação ─────────
