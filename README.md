@@ -9,8 +9,10 @@ Sem dependências, sem build, sem hooks. É um servidor Node de um arquivo que l
 - **Fila de sessões** agrupada por estado: *Precisa de você*, *Trabalhando*, *Ociosas*, *Encerradas*, com a ação atual de cada uma ("Editando server.js", "Rodando npm test"), subagentes, tokens, custo e um mini-gráfico de ritmo dos últimos 20 minutos.
 - **Painel de detalhe** por sessão: linha do tempo por turno (o que foi pedido, o que foi feito, quanto durou) e cartões de subagentes com objetivo, estado e custo.
 - **Resumo do dia**: agentes aguardando você, trabalhando, tokens e custo de hoje, com histórico de 7 dias.
+- **Visão 3D (escritório isométrico)**: cada projeto é uma sala e cada sessão é uma mesa com monitor, o agente sentado e os subagentes como robôs. O agente acena e aparece um "!" quando precisa de você. Alterne com **Lista / 3D** ou a tecla `v`; clique numa mesa para abrir o detalhe. É Canvas 2D, sem dependências.
+- **Modo privado**: o botão com olho (ou a tecla `h`) oculta custos e tokens na tela inteira, inclusive na 3D, para compartilhar a tela. A escolha fica salva.
 - **Alertas** sonoros e notificações do navegador quando um agente passa a precisar de você ou termina.
-- **Teclado**: `⌘K` ou `/` buscar, `j`/`k` navegar, `1`/`2`/`3` filtros, `a` alertas, `esc` fechar.
+- **Teclado**: `⌘K` ou `/` buscar, `j`/`k` navegar, `1`/`2`/`3` filtros, `a` alertas, `v` lista/3D, `h` ocultar valores, `esc` fechar.
 - Tema claro e escuro, conforme o sistema.
 
 ## Requisitos
