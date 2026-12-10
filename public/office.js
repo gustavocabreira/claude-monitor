@@ -1,5 +1,5 @@
 // Visão 3D "escritório isométrico" — Canvas 2D, sem dependências.
-// Cada projeto é uma sala; cada sessão é uma estação de trabalho (monitor + agente); subagentes são robôs ao lado.
+// Cada sessão é um escritório (nome = projeto · branch); a mesa grande é a do gerente (sessão); cada subagente ocupa uma mesa.
 const TW = 32, TH = 16;                       // meia-largura / meia-altura do tile isométrico
 const P = (gx, gy, z = 0) => [(gx - gy) * TW, (gx + gy) * TH - z];
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -22,7 +22,7 @@ export function createOffice(container, { onSelect, onHover }) {
   const ctx = canvas.getContext('2d');
 
   let K = {}, items = [], rooms = [], bounds = { x0: -100, y0: -100, x1: 100, y1: 100 };
-  let selId = null, hoverId = null, visible = false, raf = 0, lastKey = '', userMoved = false, W = 600, H = 400, dpr = 1;
+  let selId = null, hoverIt = null, visible = false, raf = 0, lastKey = '', userMoved = false, W = 600, H = 400, dpr = 1;
   const view = { x: 0, y: 0, s: 1 };
 
   function colors() {
@@ -36,28 +36,48 @@ export function createOffice(container, { onSelect, onHover }) {
   const statusColor = st => st === 'waiting' ? K.warn : st === 'busy' ? K.accent : K.t3;
 
   // ───────── layout ─────────
-  function build(sessions) {
-    items = []; rooms = [];
-    const byProj = new Map();
-    for (const s of sessions) { const k = s.project || '—'; (byProj.get(k) || byProj.set(k, []).get(k)).push(s); }
-    const projs = [...byProj.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
-    const CW = 4, CH = 3;                        // célula de cada estação, em tiles
-    let cursorX = 0, cursorY = 0, rowDepth = 0; const MAXW = 22;
-    for (const [name, list] of projs) {
-      const cols = Math.min(list.length, list.length > 6 ? 3 : 2), rws = Math.ceil(list.length / cols);
-      const rw = cols * CW + 1, rd = rws * CH + 2;
-      if (cursorX + rw > MAXW && cursorX > 0) { cursorX = 0; cursorY += rowDepth + 2; rowDepth = 0; }
-      const room = { name, gx: cursorX, gy: cursorY, w: rw, d: rd, sessions: list };
-      rooms.push(room);
-      list.forEach((s, i) => {
-        const c = i % cols, r = Math.floor(i / cols);
-        const gx = room.gx + 1 + c * CW, gy = room.gy + 1.4 + r * CH;
-        const [cx, cy] = P(gx + 1, gy + .5, 0);
-        items.push({ id: s.id, s, gx, gy, cx, cy, bbox: [cx - 62, cy - 92, 140, 126], bob: i * 1.3 });
-      });
-      cursorX += rw + 2; rowDepth = Math.max(rowDepth, rd);
+  // Cada sessão é um escritório; mesa do gerente na cabeceira, uma mesa por subagente (máx. MAX_DESKS).
+  const MAX_DESKS = 8, COLS = 4, DW = 3, DD = 3;
+  const slots = new Map();                       // sessionId -> Array(MAX_DESKS) de agentId|null (mesa fixa até o fim da sessão)
+
+  function assign(s) {
+    let sl = slots.get(s.id); if (!sl) slots.set(s.id, sl = Array(MAX_DESKS).fill(null));
+    const list = s.agentList || [], byId = new Map(list.map(a => [a.id, a]));
+    sl.forEach((id, i) => { if (id && !byId.has(id)) sl[i] = null; });
+    const have = new Set(sl.filter(Boolean)); let over = 0;
+    for (const a of [...list].sort((x, y) => x.lastTs - y.lastTs)) {            // mais antigos primeiro: estáveis
+      if (have.has(a.id)) continue;
+      let i = sl.indexOf(null);
+      if (i < 0) {                                                                 // sem mesa livre: toma a concluída mais antiga
+        let best = -1, bt = Infinity;
+        sl.forEach((id, k) => { const o = byId.get(id); if (o && !o.running && o.lastTs < bt) { bt = o.lastTs; best = k; } });
+        if (best < 0) { if (a.running) over++; continue; }
+        have.delete(sl[best]); i = best;
+      }
+      sl[i] = a.id; have.add(a.id);
     }
-    // limites no espaço da cena
+    const last = sl.reduce((m, id, i) => id ? i : m, -1);
+    return { desks: sl.map((id, i) => id ? { i, a: byId.get(id) } : null).filter(Boolean), rows: Math.max(1, Math.ceil((last + 1) / COLS)), over };
+  }
+  function nameOf(sessions) {
+    const base = s => s.project ? (s.branch ? `${s.project} · ${s.branch}` : s.project) : s.title || '—';
+    const cnt = new Map(); for (const s of sessions) cnt.set(base(s), (cnt.get(base(s)) || 0) + 1);
+    return new Map(sessions.map(s => [s.id, cnt.get(base(s)) > 1 ? `${base(s)} #${String(s.id).slice(0, 4)}` : base(s)]));
+  }
+
+  function build(sessions, info) {
+    items = []; rooms = [];
+    const names = nameOf(sessions);
+    const list = [...sessions].sort((a, b) => (a.project || '').localeCompare(b.project || '') || (a.startTs || 0) - (b.startTs || 0) || String(a.id).localeCompare(String(b.id)));
+    const RW = COLS * DW + 1; let cx0 = 0, cy0 = 0, rowDepth = 0; const MAXW = 36;
+    for (const s of list) {
+      const inf = info.get(s.id), rd = 5 + inf.rows * DD;
+      if (cx0 + RW > MAXW && cx0 > 0) { cx0 = 0; cy0 += rowDepth + 2; rowDepth = 0; }
+      const room = { id: s.id, name: names.get(s.id), gx: cx0, gy: cy0, w: RW, d: rd, s, desks: [], over: 0 };
+      const mgx = room.gx + RW / 2 - 1, mgy = room.gy + 1.2, [mcx, mcy] = P(mgx + 1, mgy + .5, 0);
+      room.mgr = { id: s.id, s, gx: mgx, gy: mgy, cx: mcx, cy: mcy, bbox: [mcx - 62, mcy - 92, 140, 126], bob: rooms.length * 1.3, mgr: true };
+      rooms.push(room); rowDepth = Math.max(rowDepth, rd); cx0 += RW + 2;
+    }
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (const r of rooms) for (const [gx, gy, z] of [[r.gx, r.gy, 70], [r.gx + r.w, r.gy, 0], [r.gx + r.w, r.gy + r.d, 0], [r.gx, r.gy + r.d, 0]]) {
       const [x, y] = P(gx, gy, z); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y + 40);
@@ -67,16 +87,26 @@ export function createOffice(container, { onSelect, onHover }) {
   }
   function fit() {
     const bw = bounds.x1 - bounds.x0, bh = bounds.y1 - bounds.y0;
-    view.s = clamp(Math.min(W / bw, H / bh), .35, 1.6);
+    view.s = clamp(Math.min(W / bw, H / bh), .3, 1.4);
     view.x = W / 2 - ((bounds.x0 + bounds.x1) / 2) * view.s; view.y = H / 2 - ((bounds.y0 + bounds.y1) / 2) * view.s;
   }
 
   function update(sessions, selectedId) {
     selId = selectedId;
-    const key = sessions.map(s => `${s.id}|${s.project}|${Math.min(s.agentCount || 0, 5)}`).join(',');
-    if (key !== lastKey) { lastKey = key; build(sessions); } else for (const it of items) { const s = sessions.find(x => x.id === it.id); if (s) it.s = s; }
+    const info = new Map(sessions.map(s => [s.id, assign(s)]));
+    const names = nameOf(sessions);
+    const key = sessions.map(s => `${s.id}|${names.get(s.id)}|${info.get(s.id).rows}`).join(',');
+    if (key !== lastKey) { lastKey = key; build(sessions, info); }
+    for (const r of rooms) {
+      const s = sessions.find(x => x.id === r.id); if (!s) continue; const inf = info.get(r.id);
+      r.s = s; r.mgr.s = s; r.over = inf.over;
+      r.desks = inf.desks.map(({ i, a }) => {
+        const c = i % COLS, rw = Math.floor(i / COLS), gx = r.gx + 1 + c * DW, gy = r.gy + 5 + rw * DD, [cx, cy] = P(gx + 1, gy + .5, 0);
+        return { id: r.id, s, a, gx, gy, cx, cy, bbox: [cx - 48, cy - 62, 98, 96], bob: i * 1.7 };
+      });
+    }
     const w = sessions.filter(s => s.status === 'waiting').length, b = sessions.filter(s => s.status === 'busy').length;
-    canvas.setAttribute('aria-label', `Escritório: ${sessions.length} sessões, ${w} aguardando você, ${b} trabalhando. Use a lista para o detalhe.`);
+    canvas.setAttribute('aria-label', `Escritórios: ${sessions.length} sessões, ${w} aguardando você, ${b} trabalhando. Use a lista para o detalhe.`);
   }
 
   // ───────── desenho ─────────
@@ -113,14 +143,14 @@ export function createOffice(container, { onSelect, onHover }) {
     let p = P(x0, y0 + r.d, wh); ctx.moveTo(p[0], p[1]); p = P(x0, y0, wh); ctx.lineTo(p[0], p[1]); p = P(x0 + r.w, y0, wh); ctx.lineTo(p[0], p[1]); ctx.stroke();
     // placa do projeto na parede de fundo
     const sp = P(x0 + r.w / 2, y0 + r.d + 1.4, -2); ctx.font = '500 13px ui-sans-serif, system-ui, sans-serif';
-    const label = fitText(r.name, 170), tw = ctx.measureText(label).width;
-    const waiting = r.sessions.filter(s => s.status === 'waiting').length;
+    const label = fitText(r.name, 260), tw = ctx.measureText(label).width;
+    const waiting = r.s.status === 'waiting' ? 1 : 0;
     rrect(sp[0] - tw / 2 - 12, sp[1] - 12, tw + 24, 24, 6); ctx.fillStyle = css(K.card, .96); ctx.fill(); ctx.strokeStyle = css(waiting ? K.warn : K.line, waiting ? .8 : .8); ctx.lineWidth = 1; ctx.stroke();
     ctx.fillStyle = css(K.t1); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, sp[0], sp[1] + .5);
   }
 
   function drawStation(it, t, calm) {
-    const s = it.s, st = s.status, col = statusColor(st), hov = it.id === hoverId, sel = it.id === selId;
+    const s = it.s, st = s.status, col = statusColor(st), hov = it === hoverIt, sel = it.id === selId;
     const gx = it.gx, gy = it.gy, ended = st === 'ended';
     const a = ended ? .45 : 1; ctx.globalAlpha = a;
 
@@ -176,20 +206,42 @@ export function createOffice(container, { onSelect, onHover }) {
     }
     if (st === 'idle' && !calm) { ctx.fillStyle = css(K.t3, .8); ctx.font = '600 9px ui-sans-serif'; ctx.textAlign = 'left'; const z = (t * .5 + it.bob) % 1; ctx.globalAlpha = a * (1 - z); ctx.fillText('z', ax + 8 + z * 6, ay - 38 - z * 10); ctx.globalAlpha = a; }
 
-    // subagentes: robôs ao lado da mesa
-    const n = Math.min(s.agentCount || 0, 5), run = s.agentsRunning || 0;
-    for (let k = 0; k < n; k++) {
-      const running = k < run, [rx, ry] = P(gx + 2.7 + (k % 2) * .6, gy + .2 + Math.floor(k / 2) * .8, 0);
-      const hop = running && !calm ? Math.abs(Math.sin(t * 5 + k)) * 4 : 0, rc = running ? K.accent : K.t3;
-      ctx.fillStyle = css(shade(rc, -.3)); ctx.fillRect(rx - 5, ry - 10 - hop, 10, 8);
-      ctx.fillStyle = css(rc); ctx.fillRect(rx - 5, ry - 10 - hop, 10, 6);
-      ctx.fillStyle = css(shade(rc, .25)); ctx.fillRect(rx - 4, ry - 17 - hop, 8, 6);
-      ctx.fillStyle = '#101114'; ctx.fillRect(rx - 2.5, ry - 15 - hop, 1.8, 1.8); ctx.fillRect(rx + .8, ry - 15 - hop, 1.8, 1.8);
-      ctx.strokeStyle = css(rc); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(rx, ry - 17 - hop); ctx.lineTo(rx, ry - 21 - hop); ctx.stroke();
-      ctx.fillStyle = css(running && !calm && Math.floor(t * 3 + k) % 2 ? K.t1 : rc); ctx.beginPath(); ctx.arc(rx, ry - 22 - hop, 1.6, 0, 7); ctx.fill();
-    }
     ctx.globalAlpha = 1;
     it.bbox = [it.cx - 62, it.cy - 92, 140, 126];
+  }
+
+
+  // mesa de subagente: monitor pequeno com tipo/ferramenta, plaquinha com a descrição, pessoa sentada enquanto roda
+  function drawDesk(it, t, calm) {
+    const a = it.a, run = a.running, col = run ? K.accent : K.t3, hov = it === hoverIt, gx = it.gx, gy = it.gy;
+    ctx.globalAlpha = run ? 1 : .6;
+    if (hov) poly([P(gx - .4, gy - .3), P(gx + 2.4, gy - .3), P(gx + 2.4, gy + 2.9), P(gx - .4, gy + 2.9)], css(K.t2, .1), css(K.t2, .6));
+    const wood = mix(K.track, K.t3, .22);
+    box(gx, gy, 2, 1, 10, 0, css(shade(wood, .12)), css(shade(wood, -.25)), css(shade(wood, -.4)));
+    const [chx, chy] = P(gx + 1, gy + 1.6, 0);
+    ctx.fillStyle = css(shade(K.track, -.2)); ctx.beginPath(); ctx.ellipse(chx, chy + 1, 9, 4.5, 0, 0, 7); ctx.fill();
+    const [mx, my] = P(gx + 1, gy + .3, 10), mw = 82, mh = 34, mxx = mx - mw / 2, myy = my - mh - 8;
+    ctx.fillStyle = css(shade(K.track, -.45)); ctx.fillRect(mx - 2, my - 8, 4, 8);
+    rrect(mxx, myy, mw, mh, 4); ctx.fillStyle = '#101114'; ctx.fill(); ctx.strokeStyle = css(col, run ? .95 : .4); ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.font = '600 9px ui-sans-serif, system-ui, sans-serif'; ctx.fillStyle = '#f1f1f4'; ctx.fillText(fitText(a.type || 'subagente', mw - 20), mxx + 6, myy + 12);
+    ctx.fillStyle = css(col); ctx.beginPath(); ctx.arc(mxx + mw - 8, myy + 9, 2.6, 0, 7); ctx.fill();
+    ctx.font = '8px ui-monospace, Menlo, monospace'; ctx.fillStyle = run ? css(mix(col, [255, 255, 255], .35)) : '#8c8c95';
+    ctx.fillText(fitText(run ? (a.last ? `${VERBS[a.last.cat] || 'usando'} ${a.last.target}` : 'pensando…') : 'concluído', mw - 12), mxx + 6, myy + 26);
+    if (run) {                                                                                                                               // pessoa sentada
+      const [ax, ay] = P(gx + 1, gy + 1.5, 3), sway = calm ? 0 : Math.sin(t * 9 + it.bob) * .7, body = mix(K.accent, K.t1, .15);
+      ctx.fillStyle = css(body); rrect(ax - 5.5, ay - 18 + sway, 11, 15, 4); ctx.fill();
+      ctx.fillStyle = css(mix([240, 214, 190], K.t1, .15)); ctx.beginPath(); ctx.arc(ax, ay - 23 + sway, 5, 0, 7); ctx.fill();
+      ctx.fillStyle = css(K.page, .9); ctx.beginPath(); ctx.arc(ax, ay - 24.6 + sway, 5.2, Math.PI, 0); ctx.fill();
+      const k = calm ? 0 : Math.sin(t * 14 + it.bob) * 1.6; ctx.strokeStyle = css(shade(body, -.1)); ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.beginPath();
+      ctx.moveTo(ax - 5, ay - 13); ctx.lineTo(ax - 9, ay - 5 + k); ctx.moveTo(ax + 5, ay - 13); ctx.lineTo(ax + 9, ay - 5 - k); ctx.stroke();
+    }
+    // plaquinha com a descrição
+    const [px, py] = P(gx + 1, gy + 2.45, 0); ctx.font = '500 9px ui-sans-serif, system-ui, sans-serif';
+    const lab = fitText(a.desc || a.type || '', 88), tw = ctx.measureText(lab).width;
+    rrect(px - tw / 2 - 6, py - 8, tw + 12, 16, 4); ctx.fillStyle = css(K.card, .95); ctx.fill(); ctx.strokeStyle = css(K.line, .7); ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = css(K.t2); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lab, px, py + .5);
+    ctx.globalAlpha = 1;
   }
 
   const VERBS = { read: 'lendo', edit: 'editando', write: 'criando', run: 'rodando', search: 'buscando', web: 'consultando', agent: 'delegando', skill: 'invocando', ask: 'perguntando', other: 'usando' };
@@ -199,11 +251,12 @@ export function createOffice(container, { onSelect, onHover }) {
     const t = now / 1000, calm = reduced();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
     ctx.save(); ctx.translate(view.x, view.y); ctx.scale(view.s, view.s);
-    // salas de trás para frente; estações ordenadas por profundidade
+    // escritórios de trás para frente; mesas ordenadas por profundidade
     const sorted = [...rooms].sort((a, b) => (a.gx + a.gy) - (b.gx + b.gy));
     for (const r of sorted) {
-      drawRoom(r, t);
-      items.filter(i => r.sessions.includes(i.s) || r.sessions.some(x => x.id === i.id)).sort((a, b) => (a.gx + a.gy) - (b.gx + b.gy)).forEach(i => drawStation(i, t, calm));
+      drawRoom(r, t); drawStation(r.mgr, t, calm);
+      [...r.desks].sort((a, b) => (a.gx + a.gy) - (b.gx + b.gy)).forEach(d => drawDesk(d, t, calm));
+      if (r.over) { const [ox, oy] = P(r.gx + r.w - 1.5, r.gy + r.d - .8, 0); ctx.font = '600 11px ui-sans-serif, system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = css(K.accent); ctx.fillText(`+${r.over}`, ox, oy); }
     }
     ctx.restore();
     if (!rooms.length) { ctx.fillStyle = css(K.t3); ctx.font = '14px ui-sans-serif, system-ui'; ctx.textAlign = 'center'; ctx.fillText('Nenhuma sessão para mostrar', W / 2, H / 2); }
@@ -211,9 +264,10 @@ export function createOffice(container, { onSelect, onHover }) {
 
   // ───────── interação ─────────
   const toScene = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left - view.x) / view.s, (e.clientY - r.top - view.y) / view.s, e.clientX - r.left, e.clientY - r.top]; };
+  const all = () => rooms.flatMap(r => [r.mgr, ...r.desks]);
   function hit(e) {
     const [x, y] = toScene(e);
-    const order = [...items].sort((a, b) => (b.gx + b.gy) - (a.gx + a.gy));
+    const order = all().sort((a, b) => (b.gx + b.gy) - (a.gx + a.gy));
     for (const it of order) { const [bx, by, bw, bh] = it.bbox; if (x >= bx && x <= bx + bw && y >= by && y <= by + bh) return it; }
     return null;
   }
@@ -221,11 +275,11 @@ export function createOffice(container, { onSelect, onHover }) {
   canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, moved: 0 }; canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; });
   canvas.addEventListener('pointermove', e => {
     if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy); view.x += dx; view.y += dy; userMoved = true; return; }
-    const it = hit(e), id = it ? it.id : null; hoverId = id; canvas.style.cursor = id ? 'pointer' : 'grab';
-    const [, , px, py] = toScene(e); onHover?.(it ? it.s : null, px, py);
+    const it = hit(e); hoverIt = it; canvas.style.cursor = it ? 'pointer' : 'grab';
+    const [, , px, py] = toScene(e); onHover?.(it ? it.s : null, px, py, it?.a || null);
   });
-  canvas.addEventListener('pointerup', e => { if (drag && drag.moved < 5) { const it = hit(e); if (it) onSelect?.(it.id); } drag = null; canvas.style.cursor = hoverId ? 'pointer' : 'grab'; });
-  canvas.addEventListener('pointerleave', () => { hoverId = null; onHover?.(null, 0, 0); });
+  canvas.addEventListener('pointerup', e => { if (drag && drag.moved < 5) { const it = hit(e); if (it) onSelect?.(it.id, it.a?.id); } drag = null; canvas.style.cursor = hoverIt ? 'pointer' : 'grab'; });
+  canvas.addEventListener('pointerleave', () => { hoverIt = null; onHover?.(null, 0, 0); });
   canvas.addEventListener('wheel', e => {
     e.preventDefault(); const [sx, sy, px, py] = toScene(e), ns = clamp(view.s * (e.deltaY < 0 ? 1.1 : 1 / 1.1), .3, 3);
     view.s = ns; view.x = px - sx * ns; view.y = py - sy * ns; userMoved = true;

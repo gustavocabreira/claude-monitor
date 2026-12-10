@@ -546,8 +546,10 @@ async function ensure3D(){
   try{
     const mod=await import('/office.js');
     C3=mod.createOffice($('c3d'),{
-      onSelect:id=>{sel=id;D=null;lastRowsSig='';render();pollDetail()},
-      onHover:(s,x,y)=>{const tip=$('tip');if(!s){tip.hidden=true;return}
+      onSelect:(id,agentId)=>{sel=id;if(agentId)tab='agents';D=null;lastRowsSig='';render();pollDetail()},
+      onHover:(s,x,y,a)=>{const tip=$('tip');if(!s){tip.hidden=true;return}
+        if(a){tip.innerHTML=`<b>${esc(a.type||'subagente')}</b><div class="m">${esc(a.desc||'')}</div><div class="m">${a.running?'trabalhando':'concluído'}${a.last?' · '+esc((VERB[a.last.cat]||VERB.other)[0])+' '+esc(a.last.target):''}</div>`;
+          tip.hidden=false;const W=$('stage').clientWidth;tip.style.left=Math.min(x+14,W-tip.offsetWidth-8)+'px';tip.style.top=Math.max(8,y-tip.offsetHeight-12)+'px';return}
         const cur=s.current?`<div class="m">${esc((VERB[s.current.cat]||VERB.other)[0])} ${esc(s.current.target)}</div>`:'';
         tip.innerHTML=`<b>${esc(s.title)}</b><div class="m">${esc(s.project)} · ${LBL[s.status]}${HIDE?'':' · '+fmtCost(s.cost)}${s.agentCount?` · ${s.agentCount} subag.`:''}</div>${cur}`;
         tip.hidden=false;const W=$('stage').clientWidth;tip.style.left=Math.min(x+14,W-tip.offsetWidth-8)+'px';tip.style.top=Math.max(8,y-tip.offsetHeight-12)+'px'}

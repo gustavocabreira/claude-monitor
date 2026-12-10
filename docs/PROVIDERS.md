@@ -49,6 +49,7 @@ Obrigatório: **`id`**. Todo o resto é opcional; o servidor completa com defaul
 | `activity` | number[20] | zeros | chamadas por minuto nos últimos 20 min, mais antigo primeiro |
 | `todos` | number | 0 | **contagem** no resumo (a lista vai em `detail`) |
 | `agentCount`, `agentsRunning` | number | 0 | subagentes |
+| `agentList` | array | `[]` | até 12 subagentes recentes `{id,type,desc,running,lastTs,last}` — vira uma mesa cada na visão 3D |
 | `daily` | `{ "YYYY-MM-DD": {cost,tokens} }` | `{}` | usado pelo servidor para somar `daily` global; removido do resumo enviado à UI |
 | `kind`, `pid` | string, number\|null | `''`, `null` | opcionais, informativos |
 

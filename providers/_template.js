@@ -24,7 +24,7 @@ function sample(now) {
     lastTs: now, startTs: now - 60e3,  // epoch em ms
     current: { name: 'shell', cat: 'run', target: 'npm test', ts: now - 2000 }, // ferramenta em andamento ou null
     activity: Array(20).fill(0),       // chamadas de ferramenta por minuto, últimos 20 min (mais antigo primeiro)
-    todos: 0, agentCount: 0, agentsRunning: 0,   // no resumo, todos é um NÚMERO (a lista vai em detail())
+    todos: 0, agentCount: 0, agentsRunning: 0, agentList: [],   // no resumo, todos é um NÚMERO (a lista vai em detail())
     todayCost: null, todayTokens: 1540,
     daily: { [new Date(now).toISOString().slice(0, 10)]: { cost: null, tokens: 1540 } }, // dia local YYYY-MM-DD
   }];

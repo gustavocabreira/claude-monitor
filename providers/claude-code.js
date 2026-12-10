@@ -197,6 +197,7 @@ function sessionsSnapshot(now) {
       status, kind: s.proc?.kind || '', pid: s.proc?.pid || null, tokens: s.tokens, cost: s.cost, tools: s.tools, errors: s.errors,
       lastTs: s.lastTs, startTs: s.startTs, current: (status === 'busy' || status === 'waiting') && pend ? pend : null,
       activity: (() => { const m0 = Math.floor(now / 60000); return Array.from({ length: 20 }, (_, i) => s.act[m0 - 19 + i] || 0); })(), todos: s.todos.length, agentCount: subs.length, agentsRunning: subs.filter(a => a.running).length,
+      agentList: subs.sort((x, y) => y.lastTs - x.lastTs).slice(0, 12).map(a => ({ id: a.id, type: a.type, desc: a.desc, running: a.running, lastTs: a.lastTs, last: a.last })),
       todayCost: s.daily[today]?.cost || 0, todayTokens: s.daily[today]?.tokens || 0, daily: s.daily });
   }
   return out;
