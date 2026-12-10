@@ -1,0 +1,13 @@
+{
+  "name": "claude-monitor",
+  "version": "0.1.0",
+  "description": "Dashboard local em tempo real para monitorar sessões, subagentes, custo e atividade do Claude Code.",
+  "license": "MIT",
+  "author": "gustavocabreira",
+  "repository": { "type": "git", "url": "git+https://github.com/gustavocabreira/claude-monitor.git" },
+  "bin": { "claude-monitor": "server.js" },
+  "files": ["server.js", "public"],
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "keywords": ["claude", "claude-code", "dashboard", "monitor", "agents"]
+}

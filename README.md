@@ -1,0 +1,90 @@
+# Claude monitor
+
+Dashboard local, em tempo real, para acompanhar suas sessões do [Claude Code](https://claude.com/claude-code): quem está trabalhando, quem está esperando você, o que cada agente está fazendo, subagentes, tokens e custo estimado.
+
+Sem dependências, sem build, sem hooks. É um servidor Node de um arquivo que lê os logs que o Claude Code já grava em `~/.claude`.
+
+## O que você vê
+
+- **Fila de sessões** agrupada por estado: *Precisa de você*, *Trabalhando*, *Ociosas*, *Encerradas*, com a ação atual de cada uma ("Editando server.js", "Rodando npm test"), subagentes, tokens, custo e um mini-gráfico de ritmo dos últimos 20 minutos.
+- **Painel de detalhe** por sessão: linha do tempo por turno (o que foi pedido, o que foi feito, quanto durou) e cartões de subagentes com objetivo, estado e custo.
+- **Resumo do dia**: agentes aguardando você, trabalhando, tokens e custo de hoje, com histórico de 7 dias.
+- **Alertas** sonoros e notificações do navegador quando um agente passa a precisar de você ou termina.
+- **Teclado**: `⌘K` ou `/` buscar, `j`/`k` navegar, `1`/`2`/`3` filtros, `a` alertas, `esc` fechar.
+- Tema claro e escuro, conforme o sistema.
+
+## Requisitos
+
+- Node.js 18 ou mais novo
+- Claude Code instalado e usado ao menos uma vez (o monitor lê `~/.claude`)
+- Linux, macOS ou Windows (WSL funciona; abra o navegador do Windows em `http://localhost:7777`)
+
+## Instalação e uso
+
+### Rápido, sem clonar
+
+```bash
+npx github:gustavocabreira/claude-monitor
+```
+
+### Clonando o repositório
+
+```bash
+git clone https://github.com/gustavocabreira/claude-monitor.git
+cd claude-monitor
+npm start
+```
+
+Depois abra **http://localhost:7777**.
+
+### Configuração
+
+| Variável | Padrão | Para quê |
+|---|---|---|
+| `PORT` | `7777` | Porta do servidor |
+| `CLAUDE_DIR` | `~/.claude` | Pasta de dados do Claude Code |
+
+```bash
+PORT=8080 CLAUDE_DIR=/outro/caminho/.claude npm start
+```
+
+### Alertas
+
+Clique em **Alertas** na barra lateral. O navegador pede permissão para notificações e toca um bipe de teste. A aba do dashboard precisa continuar aberta (pode estar em segundo plano).
+
+## Como funciona
+
+1. A cada segundo o servidor lê os trechos novos de `~/.claude/projects/**/*.jsonl` (conversas e subagentes) e `~/.claude/sessions/*.json` (processos vivos e status).
+2. Ele agrega por sessão: tokens, custo, ferramentas chamadas, turnos, subagentes.
+3. O navegador recebe um resumo por Server-Sent Events (`/events`) e busca o detalhe da sessão aberta em `/api/session/<id>`.
+
+## Privacidade e segurança
+
+- O servidor escuta apenas em `127.0.0.1`. Nada sai da sua máquina e nada é enviado a terceiros.
+- Ele **só lê** os arquivos do Claude Code; não escreve nem executa nada.
+- Os logs contêm seus prompts e comandos. Não exponha a porta na rede (por exemplo com proxy reverso ou túnel) sem autenticação.
+
+## Limitações
+
+- **Custo é estimativa.** Os preços por modelo estão no bloco `PRICES` do `server.js` e são aproximados. Ajuste conforme sua tarifa ou plano.
+- **"Precisa de você" é uma heurística**: uma ferramenta (que não seja Agent, Task ou Bash) pendente há mais de 8 segundos. Pode errar para mais ou para menos.
+- O formato dos logs do Claude Code não é uma API pública e pode mudar entre versões. Se algo quebrar após uma atualização, abra uma issue.
+- O monitor é somente leitura: ainda não dá para conversar com os agentes pelo dashboard.
+
+## Desenvolvimento
+
+Não há build. Edite `server.js` (coleta e API) ou `public/index.html` (interface, HTML + CSS + JS em um arquivo) e recarregue.
+
+## English
+
+Local real-time dashboard for your Claude Code sessions: status per session (working / waiting for you / idle), live activity, subagents, token usage and estimated cost. Zero dependencies — a single Node.js file that tails the logs Claude Code already writes to `~/.claude`.
+
+```bash
+npx github:gustavocabreira/claude-monitor   # then open http://localhost:7777
+```
+
+Binds to `127.0.0.1` only and is read-only. Costs are estimates (see `PRICES` in `server.js`). Configure with `PORT` and `CLAUDE_DIR`.
+
+## Licença
+
+[MIT](LICENSE)
