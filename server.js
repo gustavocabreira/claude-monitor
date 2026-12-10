@@ -21,6 +21,13 @@ function snapshot() {
     for (const [k, v] of Object.entries(s.daily)) { const o = daily[k] || (daily[k] = { cost: 0, tokens: 0 }); o.cost += v.cost || 0; o.tokens += v.tokens || 0; }
     delete s.daily;
   }
+  // "bloqueado" exato: pedido de permissão/pergunta pendente (vindo dos hooks) vence a heurística dos logs
+  const pend = {}; for (const a of approvals.list()) (pend[a.sid] ||= []).push(a);
+  for (const s of all) {
+    const l = pend[s.id];
+    if (l && s.status !== 'ended') { s.status = 'waiting'; const a = l[0]; s.blocked = { kind: a.kind === 'question' ? 'question' : 'permission', tool: a.tool, summary: a.summary, sub: !!a.agent, count: l.length }; }
+    else if (s.status === 'waiting') s.blocked = { kind: 'unknown' };
+  }
   all.sort((a, b) => (rank(a) - rank(b)) || b.lastTs - a.lastTs);
   return { now, sessions: all.slice(0, 60), daily, bridge: broker.recent(), approvals: approvals.list() };
 }

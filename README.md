@@ -75,7 +75,7 @@ O servidor lê as ferramentas de IA por meio de adaptadores em `providers/`. O C
 ## Limitações
 
 - **Custo é estimativa.** Os preços por modelo estão no bloco `PRICES` do `server.js` e são aproximados. Ajuste conforme sua tarifa ou plano.
-- **"Precisa de você" é uma heurística**: uma ferramenta (que não seja Agent, Task ou Bash) pendente há mais de 8 segundos. Pode errar para mais ou para menos.
+- **"Precisa de você" é uma heurística**: uma ferramenta (que não seja Agent, Task ou Bash) pendente há mais de 8 segundos. Pode errar para mais ou para menos. Com os hooks do [bridge](bridge/README.md) e o painel aberto, pedidos de permissão e perguntas pendentes são exatos e mostram o motivo ("Aguardando aprovação · Bash", "Pergunta do agente") na lista, na mesa 3D, no detalhe e na notificação.
 - O formato dos logs do Claude Code não é uma API pública e pode mudar entre versões. Se algo quebrar após uma atualização, abra uma issue.
 - Por padrão o monitor é somente leitura. Com os hooks do [bridge](bridge/README.md) ele também troca mensagens entre sessões e aprova/nega permissões pelo painel.
 

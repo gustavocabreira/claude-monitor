@@ -175,7 +175,7 @@ export function createOffice(container, { onSelect, onHover }) {
     if (sel || hov) { const q = [P(gx - .4, gy - .3), P(gx + 2.4, gy - .3), P(gx + 2.4, gy + 2.1), P(gx - .4, gy + 2.1)]; poly(q, css(sel ? K.accent : K.t2, sel ? .16 : .08), css(sel ? K.accent : K.t2, sel ? .9 : .5)); }
 
     const al = it.mgr ? alerts[it.id] : null;                                    // alerta sonoro disparado por esta sessão
-    const AC = al ? (al.kind === 'perm' ? K.perm : al.kind === 'done' ? K.ok : K.warn) : K.alert;
+    const AC = al ? (al.kind === 'perm' || al.kind === 'ask' ? K.perm : al.kind === 'done' ? K.ok : K.warn) : K.alert;
     if (al && !ended) {
       const ph = calm ? .5 : (t * .8) % 1, [fx, fy] = P(gx + 1, gy + 1.2, 0), rr = 30 + ph * 46;
       ctx.strokeStyle = css(AC, .85 * (1 - ph) + .1); ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(fx, fy, rr, rr / 2, 0, 0, Math.PI * 2); ctx.stroke();
@@ -202,7 +202,7 @@ export function createOffice(container, { onSelect, onHover }) {
     ctx.fillStyle = css(col, 1); ctx.beginPath(); ctx.arc(mxx + mw - 9, myy + 11.5, 3, 0, 7); ctx.fill();
     ctx.font = '8.5px ui-monospace, Menlo, monospace';
     const cur = s.current;
-    const line2 = cur ? `${VERBS[cur.cat] || 'usando'} ${cur.target}` : st === 'busy' ? 'pensando…' : st === 'idle' ? 'aguardando prompt' : st === 'ended' ? 'encerrada' : '—';
+    const line2 = s.blocked?.kind === 'permission' ? `aprovação: ${s.blocked.tool}` : s.blocked?.kind === 'question' ? 'pergunta ao usuário' : cur ? `${VERBS[cur.cat] || 'usando'} ${cur.target}` : st === 'busy' ? 'pensando…' : st === 'idle' ? 'aguardando prompt' : st === 'ended' ? 'encerrada' : '—';
     ctx.fillStyle = cur ? css(mix(col, [255, 255, 255], .35)) : '#8c8c95';
     ctx.fillText(fitText(line2, mw - 16), mxx + 8, myy + 29);
     ctx.fillStyle = '#8c8c95'; ctx.fillText(fitText(document.documentElement.dataset.hideMoney === '1' ? '••••' : s.cost == null ? '—' : `$${s.cost.toFixed(2)}`, mw - 16), mxx + 8, myy + 42);
@@ -227,7 +227,7 @@ export function createOffice(container, { onSelect, onHover }) {
     if (st === 'idle' && !calm) { ctx.fillStyle = css(K.t3, .8); ctx.font = '600 9px ui-sans-serif'; ctx.textAlign = 'left'; const z = (t * .5 + it.bob) % 1; ctx.globalAlpha = a * (1 - z); ctx.fillText('z', ax + 8 + z * 6, ay - 38 - z * 10); ctx.globalAlpha = a; }
 
     if (al && !ended) {                                                            // selo acima do monitor (vermelho = permissão, verde = concluiu)
-      const lb = al.kind === 'perm' ? 'pede permissão' : al.kind === 'waiting' ? 'precisa de você' : 'concluiu', by = myy - 14 - (calm ? 0 : Math.abs(Math.sin(t * 5)) * 4);
+      const lb = al.kind === 'perm' ? 'pede permissão' : al.kind === 'ask' ? 'tem uma pergunta' : al.kind === 'waiting' ? 'precisa de você' : 'concluiu', by = myy - 14 - (calm ? 0 : Math.abs(Math.sin(t * 5)) * 4);
       ctx.font = '700 11px ui-sans-serif, system-ui'; const w = ctx.measureText(lb).width + 18;
       rrect(mx - w / 2, by - 11, w, 22, 11); ctx.fillStyle = css(AC); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lb, mx, by + .5);
