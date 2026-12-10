@@ -21,7 +21,7 @@ export function createOffice(container, { onSelect, onHover }) {
   container.appendChild(canvas);
   const ctx = canvas.getContext('2d');
 
-  let K = {}, items = [], rooms = [], bounds = { x0: -100, y0: -100, x1: 100, y1: 100 };
+  let K = {}, groups = [], inactive = [], chips = [], rooms = [], bounds = { x0: -100, y0: -100, x1: 100, y1: 100 };
   let selId = null, hoverIt = null, visible = false, raf = 0, lastKey = '', userMoved = false, W = 600, H = 400, dpr = 1;
   const view = { x: 0, y: 0, s: 1 };
 
@@ -57,56 +57,73 @@ export function createOffice(container, { onSelect, onHover }) {
       sl[i] = a.id; have.add(a.id);
     }
     const last = sl.reduce((m, id, i) => id ? i : m, -1);
-    return { desks: sl.map((id, i) => id ? { i, a: byId.get(id) } : null).filter(Boolean), rows: Math.max(1, Math.ceil((last + 1) / COLS)), over };
+    return { desks: sl.map((id, i) => id ? { i, a: byId.get(id) } : null).filter(Boolean), rows: last < 0 ? 0 : Math.ceil((last + 1) / COLS), cols: Math.min(COLS, Math.max(1, last + 1)), over };
   }
-  function nameOf(sessions) {
-    const base = s => s.project ? (s.branch ? `${s.project} · ${s.branch}` : s.project) : s.title || '—';
-    const cnt = new Map(); for (const s of sessions) cnt.set(base(s), (cnt.get(base(s)) || 0) + 1);
-    return new Map(sessions.map(s => [s.id, cnt.get(base(s)) > 1 ? `${base(s)} #${String(s.id).slice(0, 4)}` : base(s)]));
+  // nome do escritório: só a branch (o projeto vai na placa do grupo); repetidos ganham #id
+  function nameOf(list) {
+    const base = s => s.branch || String(s.title || '—').slice(0, 30);
+    const cnt = new Map(); for (const s of list) { const k = (s.project || '') + '|' + base(s); cnt.set(k, (cnt.get(k) || 0) + 1); }
+    return new Map(list.map(s => [s.id, cnt.get((s.project || '') + '|' + base(s)) > 1 ? `${base(s)} #${String(s.id).slice(0, 4)}` : base(s)]));
+  }
+  // relevante = mostra no mapa; o resto vai para a fila de inativas
+  function isActive(s, selectedId, now) {
+    if (s.id === selectedId) return true; if (s.status === 'ended') return false;
+    if (s.status === 'busy' || s.status === 'waiting' || (s.agentsRunning || 0) > 0) return true;
+    return (s.agentCount || 0) > 0 && now - (s.lastTs || 0) < 15 * 60e3;
   }
 
-  function build(sessions, info) {
-    items = []; rooms = [];
-    const names = nameOf(sessions);
-    const list = [...sessions].sort((a, b) => (a.project || '').localeCompare(b.project || '') || (a.startTs || 0) - (b.startTs || 0) || String(a.id).localeCompare(String(b.id)));
-    const RW = COLS * DW + 1; let cx0 = 0, cy0 = 0, rowDepth = 0; const MAXW = 36;
-    for (const s of list) {
-      const inf = info.get(s.id), rd = 5 + inf.rows * DD;
-      if (cx0 + RW > MAXW && cx0 > 0) { cx0 = 0; cy0 += rowDepth + 2; rowDepth = 0; }
-      const room = { id: s.id, name: names.get(s.id), gx: cx0, gy: cy0, w: RW, d: rd, s, desks: [], over: 0 };
-      const mgx = room.gx + RW / 2 - 1, mgy = room.gy + 1.2, [mcx, mcy] = P(mgx + 1, mgy + .5, 0);
-      room.mgr = { id: s.id, s, gx: mgx, gy: mgy, cx: mcx, cy: mcy, bbox: [mcx - 62, mcy - 92, 140, 126], bob: rooms.length * 1.3, mgr: true };
-      rooms.push(room); rowDepth = Math.max(rowDepth, rd); cx0 += RW + 2;
+  function build(active, info) {
+    rooms = []; groups = [];
+    const names = nameOf(active), byP = new Map();
+    for (const s of active) { const k = s.project || '—'; (byP.get(k) || byP.set(k, []).get(k)).push(s); }
+    const score = l => l.reduce((n, s) => n + (s.status === 'waiting' ? 4 : s.status === 'busy' ? 2 : 0) + (s.agentsRunning || 0), 0);
+    const projs = [...byP.entries()].sort((a, b) => score(b[1]) - score(a[1]) || a[0].localeCompare(b[0]));
+    const MAXW = 44; let cx = 0, cy = 0, rowDepth = 0;
+    for (const [pname, list] of projs) {
+      list.sort((a, b) => (a.startTs || 0) - (b.startTs || 0) || String(a.id).localeCompare(String(b.id)));
+      const sizes = list.map(s => { const inf = info.get(s.id); const w = inf.rows ? Math.max(7, inf.cols * DW + 1) : 7; return { s, inf, w, d: inf.rows ? 5 + inf.rows * DD : 4.6 }; });
+      const total = sizes.reduce((n, z) => n + z.w + 1.5, 0);
+      if (cx > 0 && cx + Math.min(total, MAXW) > MAXW) { cx = 0; cy += rowDepth + 5; rowDepth = 0; }
+      const g = { name: pname, gx: cx, gy: cy, n: list.length }; groups.push(g); const startX = cx; let sx = cx, sy = cy, rd = 0;
+      for (const z of sizes) {
+        if (sx > startX && sx + z.w > startX + MAXW) { sx = startX; sy += rd + 3; rd = 0; }
+        const room = { id: z.s.id, name: names.get(z.s.id), gx: sx, gy: sy, w: z.w, d: z.d, s: z.s, cols: z.inf.cols, desks: [], over: 0 };
+        const mgx = sx + z.w / 2 - 1, mgy = sy + 1.2, [mcx, mcy] = P(mgx + 1, mgy + .5, 0);
+        room.mgr = { id: z.s.id, s: z.s, gx: mgx, gy: mgy, cx: mcx, cy: mcy, bbox: [mcx - 62, mcy - 92, 140, 126], bob: rooms.length * 1.3, mgr: true };
+        rooms.push(room); sx += z.w + 1.5; rd = Math.max(rd, z.d); rowDepth = Math.max(rowDepth, sy - cy + z.d);
+      }
+      if (sy > cy) { cx = 0; cy = sy + rd + 5; rowDepth = 0; } else cx = sx + 1.5;
     }
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-    for (const r of rooms) for (const [gx, gy, z] of [[r.gx, r.gy, 70], [r.gx + r.w, r.gy, 0], [r.gx + r.w, r.gy + r.d, 0], [r.gx, r.gy + r.d, 0]]) {
+    for (const r of rooms) for (const [gx, gy, z] of [[r.gx, r.gy - 1.5, 70], [r.gx + r.w, r.gy, 0], [r.gx + r.w, r.gy + r.d, 0], [r.gx, r.gy + r.d, 0]]) {
       const [x, y] = P(gx, gy, z); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y + 40);
     }
-    bounds = rooms.length ? { x0: x0 - 30, y0: y0 - 40, x1: x1 + 30, y1: y1 + 30 } : { x0: -100, y0: -100, x1: 100, y1: 100 };
+    bounds = rooms.length ? { x0: x0 - 30, y0: y0 - 40, x1: x1 + 30, y1: y1 + 50 } : { x0: -100, y0: -100, x1: 100, y1: 100 };
     if (!userMoved) fit();
   }
   function fit() {
     const bw = bounds.x1 - bounds.x0, bh = bounds.y1 - bounds.y0;
-    view.s = clamp(Math.min(W / bw, H / bh), .3, 1.4);
-    view.x = W / 2 - ((bounds.x0 + bounds.x1) / 2) * view.s; view.y = H / 2 - ((bounds.y0 + bounds.y1) / 2) * view.s;
+    view.s = clamp(Math.min(W / bw, (H - 40) / bh), .3, 1.4);
+    view.x = W / 2 - ((bounds.x0 + bounds.x1) / 2) * view.s; view.y = (H - 40) / 2 - ((bounds.y0 + bounds.y1) / 2) * view.s;
   }
 
   function update(sessions, selectedId) {
-    selId = selectedId;
-    const info = new Map(sessions.map(s => [s.id, assign(s)]));
-    const names = nameOf(sessions);
-    const key = sessions.map(s => `${s.id}|${names.get(s.id)}|${info.get(s.id).rows}`).join(',');
-    if (key !== lastKey) { lastKey = key; build(sessions, info); }
+    selId = selectedId; const now = Date.now();
+    const active = sessions.filter(s => isActive(s, selectedId, now));
+    inactive = sessions.filter(s => !active.includes(s)).sort((a, b) => (b.lastTs || 0) - (a.lastTs || 0));
+    const info = new Map(active.map(s => [s.id, assign(s)])), names = nameOf(active);
+    const key = active.map(s => `${s.id}|${s.project}|${names.get(s.id)}|${info.get(s.id).rows}|${info.get(s.id).cols}`).join(',');
+    if (key !== lastKey) { lastKey = key; build(active, info); }
     for (const r of rooms) {
-      const s = sessions.find(x => x.id === r.id); if (!s) continue; const inf = info.get(r.id);
+      const s = active.find(x => x.id === r.id); if (!s) continue; const inf = info.get(r.id);
       r.s = s; r.mgr.s = s; r.over = inf.over;
       r.desks = inf.desks.map(({ i, a }) => {
-        const c = i % COLS, rw = Math.floor(i / COLS), gx = r.gx + 1 + c * DW, gy = r.gy + 5 + rw * DD, [cx, cy] = P(gx + 1, gy + .5, 0);
+        const c = i % COLS, rw = Math.floor(i / COLS), gx = r.gx + (r.w - r.cols * DW) / 2 + .5 + c * DW, gy = r.gy + 5 + rw * DD, [cx, cy] = P(gx + 1, gy + .5, 0);
         return { id: r.id, s, a, gx, gy, cx, cy, bbox: [cx - 48, cy - 62, 98, 96], bob: i * 1.7 };
       });
     }
-    const w = sessions.filter(s => s.status === 'waiting').length, b = sessions.filter(s => s.status === 'busy').length;
-    canvas.setAttribute('aria-label', `Escritórios: ${sessions.length} sessões, ${w} aguardando você, ${b} trabalhando. Use a lista para o detalhe.`);
+    const w = active.filter(s => s.status === 'waiting').length, b = active.filter(s => s.status === 'busy').length;
+    canvas.setAttribute('aria-label', `Escritórios: ${active.length} ativos (${w} aguardando você, ${b} trabalhando), ${inactive.length} inativos na fila. Use a lista para o detalhe.`);
   }
 
   // ───────── desenho ─────────
@@ -246,11 +263,33 @@ export function createOffice(container, { onSelect, onHover }) {
 
   const VERBS = { read: 'lendo', edit: 'editando', write: 'criando', run: 'rodando', search: 'buscando', web: 'consultando', agent: 'delegando', skill: 'invocando', ask: 'perguntando', other: 'usando' };
 
+
+  // fila de inativas (espaço da tela, fixa embaixo): chips clicáveis
+  function drawChips() {
+    chips = []; if (!inactive.length) return;
+    const y = H - 30, h = 22; let x = 12; ctx.font = '500 11px ui-sans-serif, system-ui'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    ctx.fillStyle = css(K.t3); ctx.fillText(`${inactive.length} inativa${inactive.length > 1 ? 's' : ''}`, x, y + h / 2); x += ctx.measureText(`${inactive.length} inativas`).width + 12;
+    for (const s of inactive) {
+      const lb = fitText(`${s.project || '—'}${s.branch ? ' · ' + s.branch : ''}`, 150), w = ctx.measureText(lb).width + 24;
+      if (x + w > W - 12) { ctx.fillStyle = css(K.t3); ctx.fillText('…', x, y + h / 2); break; }
+      rrect(x, y, w, h, 11); ctx.fillStyle = css(K.card, .95); ctx.fill(); ctx.strokeStyle = css(K.line, .8); ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = css(s.status === 'ended' ? K.t3 : K.t2, 1); ctx.beginPath(); ctx.arc(x + 9, y + h / 2, 2.5, 0, 7); ctx.fill();
+      ctx.fillStyle = css(K.t2); ctx.fillText(lb, x + 17, y + h / 2 + .5); chips.push({ x, y, w, h, s }); x += w + 6;
+    }
+  }
+  const chipAt = e => { const r = canvas.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; return chips.find(c => px >= c.x && px <= c.x + c.w && py >= c.y && py <= c.y + c.h) || null; };
+
   function frame(now) {
     raf = visible && !document.hidden ? requestAnimationFrame(frame) : 0;
     const t = now / 1000, calm = reduced();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
     ctx.save(); ctx.translate(view.x, view.y); ctx.scale(view.s, view.s);
+    for (const g of groups) {                                                                                                               // placa do projeto (grupo)
+      const [gx, gy] = P(g.gx, g.gy - 1.3, 0); ctx.font = '700 12px ui-sans-serif, system-ui'; const lb = fitText(g.name.toUpperCase(), 220), tw = ctx.measureText(lb).width;
+      ctx.fillStyle = css(K.accent, .9); rrect(gx - 8, gy - 11, tw + 40, 22, 5); ctx.fill();
+      ctx.fillStyle = '#101114'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(lb, gx, gy + .5);
+      ctx.font = '600 10px ui-sans-serif'; ctx.fillText(String(g.n), gx + tw + 8, gy + .5);
+    }
     // escritórios de trás para frente; mesas ordenadas por profundidade
     const sorted = [...rooms].sort((a, b) => (a.gx + a.gy) - (b.gx + b.gy));
     for (const r of sorted) {
@@ -259,6 +298,7 @@ export function createOffice(container, { onSelect, onHover }) {
       if (r.over) { const [ox, oy] = P(r.gx + r.w - 1.5, r.gy + r.d - .8, 0); ctx.font = '600 11px ui-sans-serif, system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = css(K.accent); ctx.fillText(`+${r.over}`, ox, oy); }
     }
     ctx.restore();
+    drawChips();
     if (!rooms.length) { ctx.fillStyle = css(K.t3); ctx.font = '14px ui-sans-serif, system-ui'; ctx.textAlign = 'center'; ctx.fillText('Nenhuma sessão para mostrar', W / 2, H / 2); }
   }
 
@@ -272,13 +312,16 @@ export function createOffice(container, { onSelect, onHover }) {
     return null;
   }
   let drag = null;
-  canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, moved: 0 }; canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; });
+  canvas.addEventListener('pointerdown', e => { if (chipAt(e)) { drag = { x: e.clientX, y: e.clientY, moved: 99, chip: true }; return; } drag = { x: e.clientX, y: e.clientY, moved: 0 }; canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; });
   canvas.addEventListener('pointermove', e => {
+    if (drag?.chip) return;
     if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy); view.x += dx; view.y += dy; userMoved = true; return; }
+    if (chipAt(e)) { hoverIt = null; canvas.style.cursor = 'pointer'; onHover?.(null, 0, 0); return; }
     const it = hit(e); hoverIt = it; canvas.style.cursor = it ? 'pointer' : 'grab';
     const [, , px, py] = toScene(e); onHover?.(it ? it.s : null, px, py, it?.a || null);
   });
-  canvas.addEventListener('pointerup', e => { if (drag && drag.moved < 5) { const it = hit(e); if (it) onSelect?.(it.id, it.a?.id); } drag = null; canvas.style.cursor = hoverIt ? 'pointer' : 'grab'; });
+  canvas.addEventListener('pointerup', e => { if (drag?.chip) { const c = chipAt(e); if (c) onSelect?.(c.s.id); drag = null; return; }
+    if (drag && drag.moved < 5) { const it = hit(e); if (it) onSelect?.(it.id, it.a?.id); } drag = null; canvas.style.cursor = hoverIt ? 'pointer' : 'grab'; });
   canvas.addEventListener('pointerleave', () => { hoverIt = null; onHover?.(null, 0, 0); });
   canvas.addEventListener('wheel', e => {
     e.preventDefault(); const [sx, sy, px, py] = toScene(e), ns = clamp(view.s * (e.deltaY < 0 ? 1.1 : 1 / 1.1), .3, 3);
