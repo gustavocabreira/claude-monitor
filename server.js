@@ -229,7 +229,8 @@ http.createServer((req, res) => {
   const f = req.url === '/' ? 'index.html' : req.url.replace(/[^\w.\-]/g, '');
   fs.readFile(path.join(pub, f), (err, buf) => {
     if (err) { res.writeHead(404); return res.end('not found'); }
-    res.writeHead(200, { 'content-type': f.endsWith('.html') ? 'text/html; charset=utf-8' : 'text/plain' }); res.end(buf);
+    const mime = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json' };
+    res.writeHead(200, { 'content-type': mime[f.split('.').pop()] || 'text/plain' }); res.end(buf);
   });
 }).listen(PORT, '127.0.0.1', () => console.log(`Claude Monitor → http://localhost:${PORT}`));
 
