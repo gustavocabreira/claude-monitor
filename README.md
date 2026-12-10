@@ -58,6 +58,10 @@ Clique em **Alertas** na barra lateral. O navegador pede permissão para notific
 2. Ele agrega por sessão: tokens, custo, ferramentas chamadas, turnos, subagentes.
 3. O navegador recebe um resumo por Server-Sent Events (`/events`) e busca o detalhe da sessão aberta em `/api/session/<id>`.
 
+## Provedores
+
+O servidor lê as ferramentas de IA por meio de adaptadores em `providers/`. O Claude Code é o primeiro (`providers/claude-code.js`); outras ferramentas entram escrevendo um único arquivo, a partir de `providers/_template.js`. Use `PROVIDERS=a,b` para restringir quais ficam ativos. Contrato, modelo de sessão e como testar: [docs/PROVIDERS.md](docs/PROVIDERS.md).
+
 ## Privacidade e segurança
 
 - O servidor escuta apenas em `127.0.0.1`. Nada sai da sua máquina e nada é enviado a terceiros.
@@ -73,7 +77,7 @@ Clique em **Alertas** na barra lateral. O navegador pede permissão para notific
 
 ## Desenvolvimento
 
-Não há build. Edite `server.js` (coleta e API) ou `public/index.html` (interface, HTML + CSS + JS em um arquivo) e recarregue.
+Não há build. Edite `server.js` (API e agregação), `providers/` (coleta por ferramenta) ou `public/index.html` (interface, HTML + CSS + JS em um arquivo) e recarregue.
 
 ## English
 

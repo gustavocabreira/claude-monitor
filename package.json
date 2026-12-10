@@ -6,7 +6,7 @@
   "author": "gustavocabreira",
   "repository": { "type": "git", "url": "git+https://github.com/gustavocabreira/claude-monitor.git" },
   "bin": { "claude-monitor": "server.js" },
-  "files": ["server.js", "public"],
+  "files": ["server.js", "providers", "public"],
   "scripts": { "start": "node server.js" },
   "engines": { "node": ">=18" },
   "keywords": ["claude", "claude-code", "dashboard", "monitor", "agents"]
