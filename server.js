@@ -60,13 +60,13 @@ function approvalsApi(req, res) {
     // sem painel aberto, o hook não espera: o diálogo do terminal segue normalmente
     if (!clients.size || !d.session_id) return json(res, 200, { decision: null, reason: clients.size ? 'sem session_id' : 'sem painel' });
     const ac = new AbortController(); res.on('close', () => ac.abort());
-    const r = await approvals.request({ sid: d.session_id, agent: d.agent_id, tool: d.tool_name, input: d.tool_input, cwd: d.cwd }, (+d.wait_ms || 30000), ac.signal);
+    const r = await approvals.request({ sid: d.session_id, agent: d.agent_id, tool: d.tool_name, input: d.tool_input, cwd: d.cwd, kind: d.kind }, (+d.wait_ms || 30000), ac.signal);
     if (!res.writableEnded) json(res, 200, { decision: r });
   });
   const m = route.match(/^([\w-]+)\/decide$/);
   if (req.method === 'POST' && m) return readJson(req, res, d => {
-    const ok = approvals.decide(m[1], d.behavior, d.message);
-    json(res, ok ? 200 : 404, ok ? { ok: true } : { error: 'pedido não encontrado ou já decidido' });
+    const ok = approvals.decide(m[1], d.behavior, d.message, d.answers);
+    json(res, ok ? 200 : 404, ok ? { ok: true } : { error: 'pedido não encontrado, já decidido ou resposta inválida' });
   });
   json(res, 404, { error: 'rota desconhecida' });
 }

@@ -76,6 +76,20 @@ Sessões já abertas não recarregam hooks: reinicie-as. `MONITOR_URL` muda o en
 - Pedidos ficam só em memória (máx. 50 pendentes); reiniciar o monitor os perde.
 - Hooks não rodam em `claude -p`.
 
+## Responder perguntas do agente pelo painel (opcional)
+
+Quando o agente usa a pergunta interativa (`AskUserQuestion`), o painel mostra as opções (com campo "Outro") e **Responder**; a pergunta some do terminal.
+Hook `PreToolUse` com matcher `AskUserQuestion` em `~/.claude/settings.json`:
+```json
+{ "hooks": { "PreToolUse": [ { "matcher": "AskUserQuestion", "hooks": [ { "type": "command", "command": "node /caminho/claude-monitor/bridge/question-hook.js", "timeout": 30 } ] } ] } }
+```
+- Responde com `allow` + `updatedInput` (`questions` originais + `answers`: texto da pergunta → rótulo, lista se for múltipla escolha, ou o texto livre).
+- Na 3D o balão sobre a mesa só avisa; o formulário fica na sidebar do agente (abre sozinha se nenhum estiver aberto). Cada pergunta precisa de uma resposta.
+- **Atenção:** `PreToolUse` é bloqueante. Enquanto o hook espera (`QUESTION_WAIT_MS`, padrão 20000, com o painel aberto), a pergunta ainda não aparece no terminal. Use **Deixar no terminal** para liberar na hora. Sem resposta no prazo ou com o painel fechado, a pergunta normal aparece.
+- Mantenha o `timeout` do hook (segundos) maior que `QUESTION_WAIT_MS`.
+- Não confirmado: o formato do `updatedInput` vem da documentação do Agent SDK, e a doc diz que `AskUserQuestion` pode não estar disponível em subagentes.
+- API: mesmo `POST /api/approvals/request` com `kind: "question"`; decisão em `POST /api/approvals/<id>/decide` com `{"behavior":"answer","answers":{...}}` ou `{"behavior":"skip"}`.
+
 ## Como funciona
 
 - `bridge_send(to, text, from)` → `POST /api/bridge/send`; a mensagem fica em memória no monitor.
