@@ -192,7 +192,7 @@ function sessionsSnapshot(now) {
     if (s.proc) status = s.proc.status === 'busy' ? 'busy' : 'idle';
     // heurística: ferramenta pendente há >8s (exceto Agent/Task) = provavelmente esperando permissão do usuário
     if (status === 'busy' && pend && now - pend.ts > 8000 && !['Agent', 'Task', 'Bash'].includes(pend.name)) status = 'waiting';
-    else if (now - s.lastTs < 60e3) status = 'idle';
+    else if (status === 'ended' && now - s.lastTs < 60e3) status = 'idle';
     out.push({ id: s.id, title: s.title || s.lastPrompt || '(sem título)', project: s.project, cwd: s.cwd, branch: s.branch, model: s.model,
       status, kind: s.proc?.kind || '', pid: s.proc?.pid || null, tokens: s.tokens, cost: s.cost, tools: s.tools, errors: s.errors,
       lastTs: s.lastTs, startTs: s.startTs, current: (status === 'busy' || status === 'waiting') && pend ? pend : null,
