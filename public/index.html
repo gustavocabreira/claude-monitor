@@ -80,6 +80,11 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .search{margin-left:auto;position:relative}
 .search input{width:240px;background:var(--surface-1);border:1px solid var(--line);border-radius:var(--r-input);padding:6px 34px 6px 10px;outline:none;transition:border-color var(--fast)}
 .search input:focus{border-color:var(--accent-line)}
+.privbtn{flex:none;width:30px;height:30px;border-radius:var(--r-input);border:1px solid transparent;background:none;color:var(--text-2);cursor:pointer;display:grid;place-items:center;transition:background var(--fast),color var(--fast)}
+.privbtn:hover{background:var(--surface-2);color:var(--text-1)}
+.privbtn[aria-pressed="true"]{background:var(--surface-2);border-color:var(--line);color:var(--text-1)}
+.privbtn svg{width:16px;height:16px}
+.privbtn .eye-off{display:none}.privbtn[aria-pressed="true"] .eye-on{display:none}.privbtn[aria-pressed="true"] .eye-off{display:block}
 .search kbd{position:absolute;right:8px;top:50%;transform:translateY(-50%)}
 kbd{font:11px var(--font-mono);color:var(--text-3);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--surface-1)}
 .content{flex:1;min-height:0;overflow:auto;padding:16px 16px 8px}
@@ -226,6 +231,22 @@ aside.detail{border-left:1px solid var(--line);background:var(--surface-1);displ
 .agcard .bar.done i{width:100%;background:var(--surface-3);animation:none}
 .agcard .foot{display:flex;gap:14px;color:var(--text-3);font-size:12px;margin-top:8px}
 @keyframes slide{0%{margin-left:-35%}100%{margin-left:100%}}
+/* 3D */
+.seg{margin-left:auto;display:inline-flex;border:1px solid var(--line);border-radius:var(--r-input);overflow:hidden}
+.seg button{background:none;border:0;color:var(--text-2);padding:0 12px;height:26px;cursor:pointer;transition:background var(--fast)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button:hover{background:var(--surface-2);color:var(--text-1)}
+.seg button[aria-pressed="true"]{background:var(--surface-2);color:var(--text-1)}
+.stage{position:relative;border:1px solid var(--line);border-radius:var(--r-card);background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--accent) 5%,var(--surface-1)),var(--surface-1));height:max(460px,calc(100vh - 292px));overflow:hidden}
+.stage[hidden],.queue[hidden],.hints[hidden]{display:none}
+.stage canvas:focus-visible{outline:2px solid var(--accent)}
+.legend{position:absolute;left:12px;bottom:10px;display:flex;gap:14px;color:var(--text-3);font-size:12px;pointer-events:none}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.stage .keys{position:absolute;right:12px;bottom:10px;color:var(--text-3);font-size:12px;pointer-events:none;display:flex;gap:10px}
+.tip{position:absolute;pointer-events:none;background:light-dark(#1f2530,#2a3548);color:#f3f3f5;border-radius:6px;padding:6px 10px;font-size:12px;max-width:280px;box-shadow:0 8px 24px -8px rgb(0 0 0 / .5);z-index:3}
+.tip b{display:block;font-weight:500;font-size:13px;margin-bottom:2px;overflow-wrap:anywhere}
+.tip .m{color:#c4c4ca}
+.stage .msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--text-2);text-align:center;padding:24px}
 @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--warn) 55%,transparent)}70%,100%{box-shadow:0 0 0 7px transparent}}
 @keyframes shimmer{to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -255,6 +276,7 @@ aside.detail{border-left:1px solid var(--line);background:var(--surface-1);displ
       <h1 id="page-title">Todas as sessões</h1>
       <span class="sub" id="page-sub"></span>
       <div class="search"><label class="sr" for="q">Buscar sessões</label><input id="q" type="search" placeholder="Buscar sessão, projeto, branch" autocomplete="off"><kbd aria-hidden="true">⌘K</kbd></div>
+      <button class="privbtn" id="privacy" type="button" aria-pressed="false" aria-label="Ocultar custos e tokens" title="Ocultar custos e tokens (h)"><svg class="eye-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="m3 3 18 18"/></svg></button>
     </header>
     <div class="content" id="content">
       <div class="banner" id="banner" role="alert">Sem conexão · dados desatualizados · reconectando</div>
@@ -264,6 +286,13 @@ aside.detail{border-left:1px solid var(--line);background:var(--surface-1);displ
         <button class="chip" data-f="all" aria-pressed="false">Todas</button>
         <button class="chip" data-f="ended" aria-pressed="false">Encerradas</button>
         <span id="fchips" style="display:contents"></span><button class="linkbtn" id="reset" hidden>Limpar filtros</button>
+        <div class="seg" role="group" aria-label="Visualização"><button data-view="list" aria-pressed="true">Lista</button><button data-view="3d" aria-pressed="false">3D</button></div>
+      </div>
+      <div class="stage" id="stage" hidden>
+        <div id="c3d" style="position:absolute;inset:0"></div>
+        <div class="tip" id="tip" hidden></div>
+        <div class="legend" aria-hidden="true"><span><i class="dot waiting"></i>Precisa de você</span><span><i class="dot busy"></i>Trabalhando</span><span><i class="dot idle"></i>Ocioso</span><span class="dim">robôs: subagentes</span></div>
+        <div class="keys" aria-hidden="true"><span>arrastar mover</span><span>scroll zoom</span><span>duplo clique centralizar</span></div>
       </div>
       <div class="queue">
         <table>
@@ -273,7 +302,7 @@ aside.detail{border-left:1px solid var(--line);background:var(--surface-1);displ
         </table>
         <div id="empty" class="empty" hidden></div>
       </div>
-      <div class="hints" aria-hidden="true"><span><kbd>j</kbd><kbd>k</kbd> navegar</span><span><kbd>⌘K</kbd><kbd>/</kbd> buscar</span><span><kbd>enter</kbd> abrir</span><span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> filtros</span><span><kbd>a</kbd> alertas</span><span><kbd>esc</kbd> fechar detalhe</span></div>
+      <div class="hints" aria-hidden="true"><span><kbd>j</kbd><kbd>k</kbd> navegar</span><span><kbd>⌘K</kbd><kbd>/</kbd> buscar</span><span><kbd>enter</kbd> abrir</span><span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> filtros</span><span><kbd>a</kbd> alertas</span><span><kbd>v</kbd> lista/3D</span><span><kbd>h</kbd> ocultar valores</span><span><kbd>esc</kbd> fechar detalhe</span></div>
     </div>
   </main>
 
@@ -284,8 +313,11 @@ aside.detail{border-left:1px solid var(--line);background:var(--surface-1);displ
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const nf=new Intl.NumberFormat('pt-BR');
-const fmtTok=n=>n>=1e9?(n/1e9).toFixed(2)+'B':n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(1)+'k':String(n);
-const fmtCost=c=>'$'+c.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+let HIDE=localStorage.getItem('hideMoney')==='1';
+if(HIDE)document.documentElement.dataset.hideMoney='1';
+const MASK='<span role="img" aria-label="valor oculto">••••</span>';
+const fmtTok=n=>HIDE?MASK:n>=1e9?(n/1e9).toFixed(2)+'B':n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(1)+'k':String(n);
+const fmtCost=c=>HIDE?MASK:c==null||isNaN(c)?'—':'$'+c.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const ago=(t,now)=>{if(!t)return'—';const s=Math.max(0,(now-t)/1e3|0);return s<60?s+'s':s<3600?(s/60|0)+'min':s<86400?(s/3600|0)+'h':(s/86400|0)+'d'};
 const hhmm=t=>new Date(t).toLocaleTimeString('pt-BR');
 const dk=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -348,15 +380,15 @@ function renderKpis(){
   const days=[...Array(7)].map((_,i)=>dk(new Date(S.now-(6-i)*864e5)));
   const cSer=days.map(d=>S.daily[d]?.cost||0), tSer=days.map(d=>S.daily[d]?.tokens||0);
   const yest=cSer[5];
-  const sig=JSON.stringify([waiting,busy,live,subs,td,cSer,tSer,hist.busy.length%5]);
+  const sig=JSON.stringify([HIDE,waiting,busy,live,subs,HIDE?0:td,HIDE?0:cSer,HIDE?0:tSer,hist.busy.length%5]);
   if(sig===lastKpiSig)return; lastKpiSig=sig;
   const yT=tSer[5];
   $('kpis').innerHTML=`
   <div class="kpi hero ${waiting?'':'zero'}" title="Sessões bloqueadas esperando sua resposta ou permissão"><span class="lbl">Aguardando você</span><span class="val num">${waiting}</span>
     <span class="ctx num">de ${live}</span>${spark(hist.waiting)}</div>
   <div class="kpi" title="Sessões executando agora; subagentes entre parênteses"><span class="lbl">Trabalhando</span><span class="val num">${busy}</span><span class="ctx num">de ${live}${subs?` · ${subs} subag.`:''}</span>${spark(hist.busy)}</div>
-  <div class="kpi" title="Entrada + saída + cache, hoje (dia em andamento, tracejado). Sparkline: 7 dias"><span class="lbl">Tokens hoje</span><span class="val num">${fmtTok(td.tokens)}</span><span class="ctx num">ontem ${yT?fmtTok(yT):'—'}</span>${spark(tSer,{dashLast:1})}</div>
-  <div class="kpi" title="Estimativa a partir de preços aproximados por modelo. Hoje está incompleto (tracejado)"><span class="lbl">Custo hoje</span><span class="val num">${fmtCost(td.cost)}</span><span class="ctx num">ontem ${yest?fmtCost(yest):'—'}</span>${spark(cSer,{dashLast:1})}</div>`;
+  <div class="kpi" title="Entrada + saída + cache, hoje (dia em andamento, tracejado). Sparkline: 7 dias"><span class="lbl">Tokens hoje</span><span class="val num">${fmtTok(td.tokens)}</span><span class="ctx num">ontem ${HIDE||yT?fmtTok(yT):'—'}</span>${spark(HIDE?tSer.map(()=>0):tSer,{dashLast:1})}</div>
+  <div class="kpi" title="Estimativa a partir de preços aproximados por modelo. Hoje está incompleto (tracejado)"><span class="lbl">Custo hoje</span><span class="val num">${fmtCost(td.cost)}</span><span class="ctx num">ontem ${HIDE||yest?fmtCost(yest):'—'}</span>${spark(HIDE?cSer.map(()=>0):cSer,{dashLast:1})}</div>`;
 }
 
 /* ───────── Render: sidebar projects ───────── */
@@ -371,11 +403,12 @@ function renderNav(){
 }
 
 /* ───────── Render: queue ───────── */
+let MULTI=false;
 function rowHtml(s){
   const now=S.now, cur=s.current;
   return `<tr class="row ${s.status==='ended'?'ended':''} ${s.status==='waiting'?'waiting-row':''}" data-id="${s.id}" tabindex="0" role="row" aria-selected="${s.id===sel}">
     <td><div class="st"><span class="dot ${s.status}"></span>${LBL[s.status]}</div></td>
-    <td><div class="cell-title">${esc(s.title)}</div><div class="cell-sub">${esc(s.project)}${s.branch?' · '+esc(s.branch):''}${s.errors?` · <span class="err">${s.errors} erro${s.errors>1?'s':''}</span>`:''}</div></td>
+    <td><div class="cell-title">${esc(s.title)}</div><div class="cell-sub">${MULTI&&s.providerLabel?esc(s.providerLabel)+' · ':''}${esc(s.project)}${s.branch?' · '+esc(s.branch):''}${s.errors?` · <span class="err">${s.errors} erro${s.errors>1?'s':''}</span>`:''}</div></td>
     <td class="col-now">${cur?actHtml(cur.cat,cur.target,true,s.status):`<span class="dim">${s.status==='idle'?'aguardando próximo prompt':'—'}</span>`}</td>
     <td class="r num col-sub">${s.agentsRunning?`<span style="color:var(--working)">${s.agentsRunning} ativo${s.agentsRunning>1?'s':''}</span>`:`<span class="dim">${s.agentCount||'—'}</span>`}</td>
     <td class="r num col-tok">${fmtTok(s.tokens.in+s.tokens.out+s.tokens.cr+s.tokens.cw)}</td>
@@ -385,8 +418,8 @@ function rowHtml(s){
 }
 function visCols(){return [...document.querySelectorAll('thead th')].filter(t=>t.offsetParent).length||8}
 function renderRows(){
-  const list=visible(),cols=visCols();
-  const sig=JSON.stringify([cols,filter,project,query,sel,list.map(s=>[s.id,s.status,s.title,s.current?.target,s.cost.toFixed(2),s.agentsRunning,s.agentCount,s.errors,s.tokens.out>>8,s.activity.join('')])]);
+  const list=visible(),cols=visCols();MULTI=new Set(S.sessions.map(s=>s.provider)).size>1;
+  const sig=JSON.stringify([HIDE,cols,MULTI,filter,project,query,sel,list.map(s=>[s.id,s.status,s.title,s.current?.target,(s.cost??0).toFixed(2),s.agentsRunning,s.agentCount,s.errors,s.tokens.out>>8,s.activity.join('')])]);
   if(sig!==lastRowsSig){
     lastRowsSig=sig;
     const focusId=document.activeElement?.closest?.('tr.row')?.dataset.id;
@@ -489,7 +522,7 @@ function renderDetail(){
   if(!ready&&el.dataset.sid===sel&&!el.hidden)return;
   const hasTodos=ready&&D.todos.length>0;
   if(tab==='todos'&&!hasTodos)tab='feed';
-  const sig=JSON.stringify([sel,tab,ready,s.status,s.status==="busy"?S.now/5000|0:0,s.title,s.cost.toFixed(3),ready&&[D.events.length,D.events.at(-1)?.ts,D.agents.map(a=>[a.id,a.running,a.tools,a.last?.target]),D.todos]]);
+  const sig=JSON.stringify([HIDE,sel,tab,ready,s.status,s.status==="busy"?S.now/5000|0:0,s.title,(s.cost??0).toFixed(3),ready&&[D.events.length,D.events.at(-1)?.ts,D.agents.map(a=>[a.id,a.running,a.tools,a.last?.target]),D.todos]]);
   if(sig===lastDetailSig&&!el.hidden){/* tick relative durations */return}lastDetailSig=sig;
   const keepScroll=el.querySelector('.panel')?.scrollTop||0, sameSel=el.dataset.sid===sel;
   el.hidden=false;el.dataset.sid=sel;
@@ -506,9 +539,41 @@ function renderDetail(){
   if(sameSel)el.querySelector('.panel').scrollTop=keepScroll;
 }
 
+/* ───────── Visão 3D (carregada sob demanda) ───────── */
+let viewMode='list',C3=null,c3Loading=false;
+async function ensure3D(){
+  if(C3||c3Loading)return;c3Loading=true;
+  try{
+    const mod=await import('/office.js');
+    C3=mod.createOffice($('c3d'),{
+      onSelect:id=>{sel=id;D=null;lastRowsSig='';render();pollDetail()},
+      onHover:(s,x,y)=>{const tip=$('tip');if(!s){tip.hidden=true;return}
+        const cur=s.current?`<div class="m">${esc((VERB[s.current.cat]||VERB.other)[0])} ${esc(s.current.target)}</div>`:'';
+        tip.innerHTML=`<b>${esc(s.title)}</b><div class="m">${esc(s.project)} · ${LBL[s.status]}${HIDE?'':' · '+fmtCost(s.cost)}${s.agentCount?` · ${s.agentCount} subag.`:''}</div>${cur}`;
+        tip.hidden=false;const W=$('stage').clientWidth;tip.style.left=Math.min(x+14,W-tip.offsetWidth-8)+'px';tip.style.top=Math.max(8,y-tip.offsetHeight-12)+'px'}
+    });
+    C3.setVisible(viewMode==='3d');if(S)C3.update(visible(),sel);
+  }catch(err){
+    console.error(err);$('stage').insertAdjacentHTML('beforeend','<div class="msg">Não foi possível iniciar a visão 3D: '+esc(String(err&&err.message||err))+'. Use a lista.</div>');
+  }finally{c3Loading=false}
+}
+function setView(v){
+  viewMode=v;localStorage.setItem('view',v);
+  document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===v));
+  const three=v==='3d';$('stage').hidden=!three;document.querySelector('.queue').hidden=three;document.querySelector('.hints').hidden=three;
+  if(three){ensure3D().then(()=>{C3?.setVisible(true);if(S)C3?.update(visible(),sel)})}else C3?.setVisible(false);
+}
+document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));
+
+function paintPrivacy(){const b=$('privacy'),l=HIDE?'Mostrar custos e tokens':'Ocultar custos e tokens';
+  b.setAttribute('aria-pressed',HIDE);b.setAttribute('aria-label',l);b.title=l+' (h)';
+  if(HIDE)document.documentElement.dataset.hideMoney='1';else delete document.documentElement.dataset.hideMoney}
+function togglePrivacy(){HIDE=!HIDE;localStorage.setItem('hideMoney',HIDE?'1':'0');paintPrivacy();lastRowsSig=lastKpiSig=lastDetailSig='';render()}
+$('privacy').addEventListener('click',togglePrivacy);paintPrivacy();
 function render(){
   if(!S)return;
   renderKpis();renderNav();renderRows();renderDetail();
+  if(viewMode==='3d'&&C3)C3.update(visible(),sel);
   const title=project||'Todas as sessões';$('page-title').textContent=title;
   $('page-sub').textContent=`${visible().length} de ${S.sessions.length} sessões`;
 }
@@ -540,6 +605,8 @@ document.addEventListener('keydown',e=>{
   if(e.key==='/'){e.preventDefault();$('q').focus();return}
   if(['1','2','3'].includes(e.key)){document.querySelector(`[data-f="${['active','all','ended'][+e.key-1]}"]`).click();return}
   if(e.key==='a'){$('alerts').click();return}
+  if(e.key==='h'){togglePrivacy();return}
+  if(e.key==='v'){setView(viewMode==='3d'?'list':'3d');return}
   if(!S)return;
   const k=e.key;if(!['j','k','ArrowDown','ArrowUp'].includes(k))return;
   e.preventDefault();
@@ -579,6 +646,7 @@ es.onmessage=m=>{
   const first=!S;S=JSON.parse(m.data);S.booted=!first;setConn(true);checkAlerts();
   hist.waiting.push(S.sessions.filter(s=>s.status==='waiting').length);hist.busy.push(S.sessions.filter(s=>s.status==='busy').length);
   for(const h of Object.values(hist))if(h.length>60)h.shift();
+  if(!S.booted&&localStorage.getItem('view')==='3d')setView('3d');
   if(!S.booted){S.booted=1;const hid=location.hash.slice(1);if(hid&&S.sessions.some(s=>s.id===hid)){sel=hid;pollDetail()}}
   if(sel&&!S.sessions.some(s=>s.id===sel)){sel=null;D=null}
   render();
