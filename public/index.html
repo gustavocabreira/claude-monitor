@@ -25,6 +25,8 @@
   --accent-line:color-mix(in srgb,var(--accent) 22%,transparent);
   --on-accent:#fff;
 
+  --perm:light-dark(#d93644,#ff6b6b);        /* pedido de permissão pendente */
+  --ok:light-dark(#12a150,#34c48b);          /* concluiu */
   --alert:light-dark(#d6247f,#ff6fb0);      /* quem acabou de disparar o alerta sonoro */
   --warn:light-dark(#c98a00,#f6b100);        /* needs attention: only "precisa de você" and errors */
   --warn-tint:color-mix(in srgb,var(--warn) 11%,transparent);
@@ -247,9 +249,10 @@ aside.detail{border-left:1px solid var(--line);background:var(--surface-1);displ
 .tip{position:absolute;pointer-events:none;background:light-dark(#1f2530,#2a3548);color:#f3f3f5;border-radius:6px;padding:6px 10px;font-size:12px;max-width:280px;box-shadow:0 8px 24px -8px rgb(0 0 0 / .5);z-index:3}
 .tip b{display:block;font-weight:500;font-size:13px;margin-bottom:2px;overflow-wrap:anywhere}
 .tip .m{color:#c4c4ca}
-.row.alerted td{background:color-mix(in srgb,var(--alert) 11%,transparent)}
-.row.alerted td:first-child{box-shadow:inset 3px 0 0 var(--alert)}
-.albadge{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:9px;background:var(--alert);color:#fff;font-size:11px;font-weight:600;vertical-align:1px;animation:alp 1.2s ease-in-out infinite}
+.row.alerted{--ac:var(--warn)}.row.alerted.k-perm{--ac:var(--perm)}.row.alerted.k-done{--ac:var(--ok)}
+.row.alerted td{background:color-mix(in srgb,var(--ac) 11%,transparent)}
+.row.alerted td:first-child{box-shadow:inset 3px 0 0 var(--ac)}
+.albadge{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:9px;background:var(--ac,var(--alert));color:#fff;font-size:11px;font-weight:600;vertical-align:1px;animation:alp 1.2s ease-in-out infinite}
 @keyframes alp{50%{opacity:.55}}
 .bridgefeed{position:absolute;left:12px;bottom:10px;max-width:min(460px,calc(100% - 24px));display:flex;flex-direction:column;gap:4px;pointer-events:none;z-index:2}
 .bridgefeed div{background:color-mix(in srgb,var(--surface-1) 94%,transparent);border:1px solid var(--line);border-radius:6px;padding:4px 9px;font-size:12px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -266,6 +269,25 @@ aside.detail{border-left:1px solid var(--line);background:var(--surface-1);displ
   .kpis{grid-template-columns:1fr 1fr}.col-now,.col-sub,.col-spk{display:none}}
 .app.has-detail td.col-sub,.app.has-detail th.col-sub,.app.has-detail td.col-spk,.app.has-detail th.col-spk{display:none}
 @media (max-width:640px){.kpis{grid-template-columns:1fr}.search input{width:140px}.topbar{padding:0 16px}.content{padding:16px}.col-tok{display:none}}
+
+.apv{position:fixed;top:12px;right:12px;z-index:50;display:flex;flex-direction:column;gap:8px;width:min(380px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto}
+.apv-c{background:var(--surface-1);border:1px solid var(--perm);border-radius:8px;padding:10px 12px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.apv-h{display:flex;align-items:baseline;gap:8px;font-size:12px;color:var(--text-2)}.apv-h b{color:var(--text-1);font-weight:600}.apv-h .t{margin-left:auto;font-variant-numeric:tabular-nums}
+.apv-sub{margin-top:4px;font-size:12px;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.apv-tool{margin-top:6px;font-size:12px;color:var(--perm);font-weight:600}
+.apv-cmd{margin:4px 0 0;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--text-1);background:var(--surface-2,rgba(127,127,127,.12));border-radius:6px;padding:6px 8px;white-space:pre-wrap;word-break:break-all;max-height:120px;overflow:auto}
+.apv-a{display:flex;gap:8px;margin-top:8px}.apv-a button{flex:1;font:inherit;font-size:13px;padding:6px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface-1);color:var(--text-1);cursor:pointer}
+.apv-a button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.apv-a .ok{background:var(--ok);border-color:var(--ok);color:#fff}.apv-a .no:hover{border-color:var(--perm);color:var(--perm)}
+.apv-pop{position:absolute;z-index:3;width:290px;left:0;top:0}
+.apv-pop .apv-c::after{content:"";position:absolute;left:50%;bottom:-6px;width:10px;height:10px;background:var(--surface-1);border-right:1px solid var(--perm);border-bottom:1px solid var(--perm);transform:translateX(-50%) rotate(45deg)}
+#dapv{position:sticky;top:0;z-index:2}#dapv .apv-c{margin:0;border-radius:0;border-width:0 0 1px;border-bottom:1px solid var(--perm);background:color-mix(in srgb,var(--perm) 9%,var(--surface-1));box-shadow:none;padding:12px 16px 14px}
+.apv-c{position:relative;overflow:hidden;border-left:3px solid var(--perm)}
+.apv-h .pdot{width:8px;height:8px;border-radius:50%;background:var(--perm);animation:pulse 1.4s infinite;align-self:center}
+.apv-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:color-mix(in srgb,var(--perm) 18%,transparent)}.apv-bar i{display:block;height:100%;background:var(--perm);transform-origin:left}
+.apv-a kbd{font:inherit;font-size:11px;opacity:.75;margin-left:6px;padding:0 5px;border:1px solid currentColor;border-radius:4px}
+.apv-tr>td{padding:0;border:0}.apv-tr .apv-c{margin:2px 12px 10px 28px;box-shadow:none;max-width:560px}
+.apv-note{font-size:11px;color:var(--text-2);margin-top:6px}
 </style>
 </head>
 <body>
@@ -300,6 +322,7 @@ aside.detail{border-left:1px solid var(--line);background:var(--surface-1);displ
         <div id="c3d" style="position:absolute;inset:0"></div>
         <div class="tip" id="tip" hidden></div>
         <div class="bridgefeed" id="bfeed" aria-live="polite"></div>
+        <div id="apvpop"></div>
         <div class="legend" aria-hidden="true"><span><i class="dot waiting"></i>Precisa de você</span><span><i class="dot busy"></i>Trabalhando</span><span><i class="dot idle"></i>Ocioso</span><span class="dim">mesas: subagentes</span></div>
         <div class="keys" aria-hidden="true"><span>arrastar mover</span><span>scroll zoom</span><span>duplo clique centralizar</span></div>
       </div>
@@ -315,6 +338,7 @@ aside.detail{border-left:1px solid var(--line);background:var(--surface-1);displ
     </div>
   </main>
 
+  <div class="apv" id="apv" role="region" aria-label="Pedidos de permissão" aria-live="assertive"></div>
   <aside class="detail" id="detail" aria-label="Detalhe da sessão" hidden></aside>
 </div>
 
@@ -413,23 +437,33 @@ function renderNav(){
 
 /* ───────── Render: queue ───────── */
 let MULTI=false;
+function apvWho(a){
+  if(!a.agent)return {t:'Pede permissão'};
+  const ag=((S.sessions.find(x=>x.id===a.sid)||{}).agentList||[]).find(x=>x.id===a.agent||x.id.startsWith(a.agent));
+  return {t:'Subagente pede permissão',sub:ag?[ag.type,ag.desc].filter(Boolean).join(' · '):'subagente '+String(a.agent).slice(0,6)};
+}
+function apvCard(a,kb){const w=apvWho(a);return `<div class="apv-c" data-id="${esc(a.id)}"><div class="apv-h"><i class="pdot"></i><b>${w.t}</b><span class="t"></span></div>${w.sub?`<div class="apv-sub">↳ ${esc(w.sub)}</div>`:''}<div class="apv-tool">${esc(a.tool)}</div><pre class="apv-cmd">${esc(a.summary||a.detail)}</pre><div class="apv-a"><button class="ok" data-b="allow">Aprovar${kb?'<kbd>Y</kbd>':''}</button><button class="no" data-b="deny">Negar${kb?'<kbd>N</kbd>':''}</button></div><div class="apv-note">Sem resposta, o diálogo do terminal assume.</div><div class="apv-bar"><i></i></div></div>`}
+const alertOf=s=>apvOf(s.id).length?{kind:'perm'}:ALERT.get(s.id);
+const alLbl={perm:'pede permissão',waiting:'precisa de você',done:'concluiu'};
+const apvOf=sid=>(S.approvals||[]).filter(a=>a.sid===sid);
 function rowHtml(s){
   const now=S.now, cur=s.current;
-  const al=ALERT.get(s.id);
-  return `<tr class="row ${s.status==='ended'?'ended':''} ${s.status==='waiting'?'waiting-row':''} ${al?'alerted':''}" data-id="${s.id}" tabindex="0" role="row" aria-selected="${s.id===sel}">
+  const al=alertOf(s);
+  return `<tr class="row ${s.status==='ended'?'ended':''} ${s.status==='waiting'?'waiting-row':''} ${al?'alerted k-'+(al.kind==='waiting'?'wait':al.kind):''}" data-id="${s.id}" tabindex="0" role="row" aria-selected="${s.id===sel}">
     <td><div class="st"><span class="dot ${s.status}"></span>${LBL[s.status]}</div></td>
-    <td><div class="cell-title">${esc(s.title)}${al?`<span class="albadge">🔔 ${al.kind==='waiting'?'precisa de você':'concluiu'}</span>`:''}</div><div class="cell-sub">${MULTI&&s.providerLabel?esc(s.providerLabel)+' · ':''}${esc(s.project)}${s.branch?' · '+esc(s.branch):''}${s.errors?` · <span class="err">${s.errors} erro${s.errors>1?'s':''}</span>`:''}</div></td>
+    <td><div class="cell-title">${esc(s.title)}${al?`<span class="albadge">🔔 ${alLbl[al.kind]}</span>`:''}</div><div class="cell-sub">${MULTI&&s.providerLabel?esc(s.providerLabel)+' · ':''}${esc(s.project)}${s.branch?' · '+esc(s.branch):''}${s.errors?` · <span class="err">${s.errors} erro${s.errors>1?'s':''}</span>`:''}</div></td>
     <td class="col-now">${cur?actHtml(cur.cat,cur.target,true,s.status):`<span class="dim">${s.status==='idle'?'aguardando próximo prompt':'—'}</span>`}</td>
     <td class="r num col-sub">${s.agentsRunning?`<span style="color:var(--working)">${s.agentsRunning} ativo${s.agentsRunning>1?'s':''}</span>`:`<span class="dim">${s.agentCount||'—'}</span>`}</td>
     <td class="r num col-tok">${fmtTok(s.tokens.in+s.tokens.out+s.tokens.cr+s.tokens.cw)}</td>
     <td class="r num">${fmtCost(s.cost)}</td>
     <td class="col-spk">${s.status==="ended"?"":rowSpark(s.activity)}</td>
-    <td class="r num dim" data-t="${s.lastTs}">${ago(s.lastTs,now)}</td></tr>`;
+    <td class="r num dim" data-t="${s.lastTs}">${ago(s.lastTs,now)}</td></tr>`
+    +apvOf(s.id).map(a=>`<tr class="apv-tr"><td colspan="${visCols()}">${apvCard(a)}</td></tr>`).join('');
 }
 function visCols(){return [...document.querySelectorAll('thead th')].filter(t=>t.offsetParent).length||8}
 function renderRows(){
   const list=visible(),cols=visCols();MULTI=new Set(S.sessions.map(s=>s.provider)).size>1;
-  const sig=JSON.stringify([HIDE,cols,MULTI,filter,project,query,sel,list.map(s=>[s.id,s.status,s.title,s.current?.target,(s.cost??0).toFixed(2),s.agentsRunning,s.agentCount,s.errors,s.tokens.out>>8,s.activity.join('')])]);
+  const sig=JSON.stringify([HIDE,cols,MULTI,filter,project,query,sel,(S.approvals||[]).map(a=>a.id),list.map(s=>[s.id,s.status,s.title,s.current?.target,(s.cost??0).toFixed(2),s.agentsRunning,s.agentCount,s.errors,s.tokens.out>>8,s.activity.join('')])]);
   if(sig!==lastRowsSig){
     lastRowsSig=sig;
     const focusId=document.activeElement?.closest?.('tr.row')?.dataset.id;
@@ -539,7 +573,7 @@ function renderDetail(){
   const t=s.tokens;
   const body=!ready?`<div style="padding:16px 0"><span class="sk" style="width:70%;margin-bottom:10px"></span><span class="sk" style="width:90%;margin-bottom:10px"></span><span class="sk" style="width:50%"></span></div>`
     :tab==='feed'?turnsHtml(s):tab==='agents'?agentsHtml():todosHtml();
-  el.innerHTML=`<div class="d-head"><div class="d-top"><h2>${esc(s.title)}</h2><button class="iconbtn" id="close" aria-label="Fechar detalhe">${ICON_X}</button></div>
+  el.innerHTML=`<div id="dapv"></div><div class="d-head"><div class="d-top"><h2>${esc(s.title)}</h2><button class="iconbtn" id="close" aria-label="Fechar detalhe">${ICON_X}</button></div>
     <div class="st" style="margin-top:6px"><span class="dot ${s.status}"></span>${LBL[s.status]}${s.pid?`<span class="dim mono"> · pid ${s.pid}</span>`:''}</div>
     <div class="d-path mono">${esc(s.cwd)}${s.branch?' · '+esc(s.branch):''}</div>
     <dl class="stats num"><div><dt>Custo total</dt><dd>${fmtCost(s.cost)}</dd></div><div><dt>Hoje</dt><dd>${fmtCost(s.todayCost)}</dd></div><div><dt>Tools</dt><dd>${nf.format(s.tools)}</dd></div>
@@ -547,9 +581,11 @@ function renderDetail(){
     <div class="tabs" role="tablist"><button class="tab" role="tab" data-tab="feed" aria-selected="${tab==='feed'}">Linha do tempo</button><button class="tab" role="tab" data-tab="agents" aria-selected="${tab==='agents'}">Subagentes<span class="c num">${s.agentCount}${s.agentsRunning?` · ${s.agentsRunning} ativo${s.agentsRunning>1?'s':''}`:''}</span></button>${hasTodos?`<button class="tab" role="tab" data-tab="todos" aria-selected="${tab==='todos'}">Tarefas<span class="c num">${D.todos.length}</span></button>`:''}</div>
     <div class="panel" role="tabpanel">${body}</div>`;
   if(sameSel)el.querySelector('.panel').scrollTop=keepScroll;
+  paintApprovals.k3=null;paintApprovals();
 }
 
 /* ───────── Visão 3D (carregada sob demanda) ───────── */
+const alertsFor3d=()=>{const o=Object.fromEntries(ALERT);for(const a of S.approvals||[])o[a.sid]={kind:'perm',ts:Date.now()};return o};
 let viewMode='list',C3=null,c3Loading=false;
 async function ensure3D(){
   if(C3||c3Loading)return;c3Loading=true;
@@ -564,7 +600,7 @@ async function ensure3D(){
         tip.innerHTML=`<b>${esc(s.title)}</b><div class="m">${esc(s.project)} · ${LBL[s.status]}${HIDE?'':' · '+fmtCost(s.cost)}${s.agentCount?` · ${s.agentCount} subag.`:''}</div>${cur}`;
         tip.hidden=false;const W=$('stage').clientWidth;tip.style.left=Math.min(x+14,W-tip.offsetWidth-8)+'px';tip.style.top=Math.max(8,y-tip.offsetHeight-12)+'px'}
     });
-    C3.setVisible(viewMode==='3d');if(S){C3.update(visible(),sel);C3.setBridge(S.bridge||[]);C3.setAlerts(Object.fromEntries(ALERT))}
+    C3.setVisible(viewMode==='3d');if(S){C3.update(visible(),sel);C3.setBridge(S.bridge||[]);C3.setAlerts(alertsFor3d())}
   }catch(err){
     console.error(err);$('stage').insertAdjacentHTML('beforeend','<div class="msg">Não foi possível iniciar a visão 3D: '+esc(String(err&&err.message||err))+'. Use a lista.</div>');
   }finally{c3Loading=false}
@@ -664,6 +700,40 @@ function paintBridge(){
   const html=last.map(m=>`<div><span class="${m.readTs?'':'u'}">${m.readTs?'✓':'✉'}</span> <b>${esc(nm(m.from))}</b> <span class="ar">→</span> <b>${esc(nm(m.to))}</b>  ${esc(m.preview)}</div>`).join('');
   if(html!==paintBridge.h){paintBridge.h=html;$('bfeed').innerHTML=html}
 }
+
+/* ───────── Aprovações de permissão (hook PermissionRequest) ───────── */
+function paintApprovals(){
+  const list=S.approvals||[], is3d=viewMode==='3d';
+  if(is3d&&!sel&&list.length&&S.sessions.some(x=>x.id===list[0].sid)){sel=list[0].sid;D=null;lastRowsSig='';render();pollDetail();return}
+  // 3D: balão sobre a mesa + cartão no topo da sidebar do agente aberto. Lista: cartão sob a linha. Reserva: pilha no canto.
+  const pos={};if(is3d&&C3)for(const a of list){const p=C3.screenPos(a.sid,a.agent);if(p)pos[a.id]=p}
+  const rowIds=new Set([...document.querySelectorAll('#rows .apv-c')].map(e=>e.dataset.id));
+  const side=list.filter(a=>a.sid===sel&&(is3d||!rowIds.has(a.id)));
+  const pop=list.filter(a=>pos[a.id]);
+  const shown=new Set([...side.map(a=>a.id),...pop.map(a=>a.id)]);
+  const stack=list.filter(a=>!shown.has(a.id)&&!(!is3d&&rowIds.has(a.id)));
+  const k1=JSON.stringify(pop.map(a=>a.id)), k2=JSON.stringify(stack.map(a=>a.id)), k3=JSON.stringify(side.map(a=>a.id)), dp=$('dapv');
+  if(k1!==paintApprovals.k1){paintApprovals.k1=k1;$('apvpop').innerHTML=pop.map(a=>`<div class="apv-pop" data-id="${esc(a.id)}">${apvCard(a)}</div>`).join('')}
+  if(dp&&k3!==paintApprovals.k3){paintApprovals.k3=k3;dp.innerHTML=side.map(a=>apvCard(a,true)).join('')}
+  if(k2!==paintApprovals.k2){paintApprovals.k2=k2;$('apv').innerHTML=stack.map(a=>apvCard(a)).join('')}
+  for(const e of document.querySelectorAll('.apv-pop')){const p=pos[e.dataset.id];if(p)e.style.transform=`translate(${p[0]}px,${p[1]}px) translate(-50%,calc(-100% - 6px))`}
+  const now=Date.now();
+  for(const a of list)for(const c of document.querySelectorAll(`.apv-c[data-id="${CSS.escape(a.id)}"]`)){
+    c.querySelector('.t').textContent=Math.max(0,Math.ceil((a.expires-now)/1e3))+'s';
+    c.querySelector('.apv-bar i').style.transform=`scaleX(${Math.max(0,Math.min(1,(a.expires-now)/(a.expires-a.ts)))})`}
+}
+function decideApproval(id,behavior){
+  document.querySelectorAll(`.apv-c[data-id="${CSS.escape(id)}"] button`).forEach(x=>x.disabled=true);
+  fetch(`/api/approvals/${encodeURIComponent(id)}/decide`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({behavior})});
+}
+document.addEventListener('click',e=>{const b=e.target.closest('.apv-c button[data-b]');if(b)decideApproval(b.closest('.apv-c').dataset.id,b.dataset.b)});
+document.addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName))return;
+  const k=e.key.toLowerCase();if(k!=='y'&&k!=='n')return;
+  const l=S?.approvals||[],a=l.find(x=>x.sid===sel)||l[0];if(!a)return;
+  e.preventDefault();decideApproval(a.id,k==='y'?'allow':'deny');
+});
+(function loop(){if(S&&(S.approvals||[]).length)paintApprovals();requestAnimationFrame(loop)})();
 /* ───────── Live stream ───────── */
 function setConn(ok){connected=ok;const c=$('conn');c.className='conn '+(ok?'ok':'bad');c.lastElementChild.textContent=ok?'Ao vivo':'Reconectando…';$('banner').classList.toggle('show',!ok&&!!S)}
 const es=new EventSource('/events');
@@ -675,7 +745,7 @@ es.onmessage=m=>{
   if(!S.booted&&localStorage.getItem('view')==='3d')setView('3d');
   if(!S.booted){S.booted=1;const hid=location.hash.slice(1);if(hid&&S.sessions.some(s=>s.id===hid)){sel=hid;pollDetail()}}
   if(sel&&!S.sessions.some(s=>s.id===sel)){sel=null;D=null}
-  render();paintBridge();
+  render();paintBridge();paintApprovals();
 };
 </script>
 </body>

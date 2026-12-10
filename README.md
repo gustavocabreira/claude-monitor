@@ -10,9 +10,10 @@ Sem dependências, sem build, sem hooks. É um servidor Node de um arquivo que l
 - **Painel de detalhe** por sessão: linha do tempo por turno (o que foi pedido, o que foi feito, quanto durou) e cartões de subagentes com objetivo, estado e custo.
 - **Resumo do dia**: agentes aguardando você, trabalhando, tokens e custo de hoje, com histórico de 7 dias.
 - **Visão 3D (escritório isométrico)**: cada projeto é uma sala e cada sessão é uma mesa com monitor, o agente sentado e os subagentes como robôs. O agente acena e aparece um "!" quando precisa de você. Alterne com **Lista / 3D** ou a tecla `v`; clique numa mesa para abrir o detalhe. É Canvas 2D, sem dependências.
+- **Aprovar ou negar permissões pelo painel** (opcional, exige o hook do [bridge](bridge/README.md)): quando um agente pede permissão, aparece um cartão vermelho preso a ele, com a ferramenta, o comando e **Aprovar** / **Negar**. Na visão 3D é um balão sobre a mesa; também fica no topo da sidebar do agente aberto e sob a linha da sessão na lista. Subagentes vêm identificados com "↳ tipo · objetivo". O selo da sessão mostra "pede permissão" (vermelho) e, ao terminar, "concluiu" (verde). Sem resposta no prazo, o diálogo do terminal segue normal.
 - **Modo privado**: o botão com olho (ou a tecla `h`) oculta custos e tokens na tela inteira, inclusive na 3D, para compartilhar a tela. A escolha fica salva.
 - **Alertas** sonoros e notificações do navegador quando um agente passa a precisar de você ou termina.
-- **Teclado**: `⌘K` ou `/` buscar, `j`/`k` navegar, `1`/`2`/`3` filtros, `a` alertas, `v` lista/3D, `h` ocultar valores, `esc` fechar.
+- **Teclado**: `⌘K` ou `/` buscar, `j`/`k` navegar, `1`/`2`/`3` filtros, `a` alertas, `v` lista/3D, `Y` aprova e `N` nega a permissão pendente, `h` ocultar valores, `esc` fechar.
 - Tema claro e escuro, conforme o sistema.
 
 ## Requisitos
@@ -67,7 +68,7 @@ O servidor lê as ferramentas de IA por meio de adaptadores em `providers/`. O C
 ## Privacidade e segurança
 
 - O servidor escuta apenas em `127.0.0.1`. Nada sai da sua máquina e nada é enviado a terceiros.
-- Ele **só lê** os arquivos do Claude Code; não escreve nem executa nada.
+- Ele **só lê** os arquivos do Claude Code; não escreve nem executa nada. (Com o hook opcional de permissões, o painel pode aprovar ou negar pedidos das suas sessões; veja `bridge/README.md`.)
 - Os logs contêm seus prompts e comandos. Não exponha a porta na rede (por exemplo com proxy reverso ou túnel) sem autenticação.
 
 ## Limitações
@@ -75,7 +76,7 @@ O servidor lê as ferramentas de IA por meio de adaptadores em `providers/`. O C
 - **Custo é estimativa.** Os preços por modelo estão no bloco `PRICES` do `server.js` e são aproximados. Ajuste conforme sua tarifa ou plano.
 - **"Precisa de você" é uma heurística**: uma ferramenta (que não seja Agent, Task ou Bash) pendente há mais de 8 segundos. Pode errar para mais ou para menos.
 - O formato dos logs do Claude Code não é uma API pública e pode mudar entre versões. Se algo quebrar após uma atualização, abra uma issue.
-- O monitor é somente leitura: ainda não dá para conversar com os agentes pelo dashboard.
+- Por padrão o monitor é somente leitura. Com os hooks do [bridge](bridge/README.md) ele também troca mensagens entre sessões e aprova/nega permissões pelo painel.
 
 ## Desenvolvimento
 

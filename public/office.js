@@ -28,7 +28,7 @@ export function createOffice(container, { onSelect, onHover }) {
   function colors() {
     const g = n => cssRGB(n);
     K = { page: g('--surface-0'), card: g('--surface-1'), soft: g('--surface-2'), track: g('--surface-3'), line: g('--line-strong'),
-      t1: g('--text-1'), t2: g('--text-2'), t3: g('--text-3'), accent: g('--accent'), warn: g('--warn'), alert: g('--alert') };
+      t1: g('--text-1'), t2: g('--text-2'), t3: g('--text-3'), accent: g('--accent'), warn: g('--warn'), alert: g('--alert'), perm: g('--perm'), ok: g('--ok') };
   }
   colors();
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { colors(); });
@@ -175,10 +175,11 @@ export function createOffice(container, { onSelect, onHover }) {
     if (sel || hov) { const q = [P(gx - .4, gy - .3), P(gx + 2.4, gy - .3), P(gx + 2.4, gy + 2.1), P(gx - .4, gy + 2.1)]; poly(q, css(sel ? K.accent : K.t2, sel ? .16 : .08), css(sel ? K.accent : K.t2, sel ? .9 : .5)); }
 
     const al = it.mgr ? alerts[it.id] : null;                                    // alerta sonoro disparado por esta sessão
+    const AC = al ? (al.kind === 'perm' ? K.perm : al.kind === 'done' ? K.ok : K.warn) : K.alert;
     if (al && !ended) {
       const ph = calm ? .5 : (t * .8) % 1, [fx, fy] = P(gx + 1, gy + 1.2, 0), rr = 30 + ph * 46;
-      ctx.strokeStyle = css(K.alert, .85 * (1 - ph) + .1); ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(fx, fy, rr, rr / 2, 0, 0, Math.PI * 2); ctx.stroke();
-      poly([P(gx - .5, gy - .4), P(gx + 2.5, gy - .4), P(gx + 2.5, gy + 2.2), P(gx - .5, gy + 2.2)], css(K.alert, .16), css(K.alert, .95));
+      ctx.strokeStyle = css(AC, .85 * (1 - ph) + .1); ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(fx, fy, rr, rr / 2, 0, 0, Math.PI * 2); ctx.stroke();
+      poly([P(gx - .5, gy - .4), P(gx + 2.5, gy - .4), P(gx + 2.5, gy + 2.2), P(gx - .5, gy + 2.2)], css(AC, .16), css(AC, .95));
     }
     // mesa
     const wood = mix(K.track, K.t3, .22);
@@ -225,10 +226,10 @@ export function createOffice(container, { onSelect, onHover }) {
     }
     if (st === 'idle' && !calm) { ctx.fillStyle = css(K.t3, .8); ctx.font = '600 9px ui-sans-serif'; ctx.textAlign = 'left'; const z = (t * .5 + it.bob) % 1; ctx.globalAlpha = a * (1 - z); ctx.fillText('z', ax + 8 + z * 6, ay - 38 - z * 10); ctx.globalAlpha = a; }
 
-    if (al && !ended) {                                                            // selo rosa acima do monitor
-      const lb = `${al.kind === 'waiting' ? 'precisa de você' : 'concluiu'}`, by = myy - 14 - (calm ? 0 : Math.abs(Math.sin(t * 5)) * 4);
+    if (al && !ended) {                                                            // selo acima do monitor (vermelho = permissão, verde = concluiu)
+      const lb = al.kind === 'perm' ? 'pede permissão' : al.kind === 'waiting' ? 'precisa de você' : 'concluiu', by = myy - 14 - (calm ? 0 : Math.abs(Math.sin(t * 5)) * 4);
       ctx.font = '700 11px ui-sans-serif, system-ui'; const w = ctx.measureText(lb).width + 18;
-      rrect(mx - w / 2, by - 11, w, 22, 11); ctx.fillStyle = css(K.alert); ctx.fill();
+      rrect(mx - w / 2, by - 11, w, 22, 11); ctx.fillStyle = css(AC); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lb, mx, by + .5);
     }
     ctx.globalAlpha = 1;
@@ -393,6 +394,9 @@ export function createOffice(container, { onSelect, onHover }) {
   return {
     update,
     setAlerts(o) { alerts = o || {}; },
+    // posição (px no contêiner) do topo da mesa da sessão — ou da mesa do subagente `aid`, se informado; null se não está no mapa
+    screenPos(id, aid) { const r = rooms.find(x => x.id === id); if (!r) return null; const it = (aid && r.desks.find(d => d.a.id === aid)) || r.mgr; if (!it) return null;
+      const [bx, by, bw] = it.bbox || [it.cx - 62, it.cy - 92, 140]; return [(bx + bw / 2) * view.s + view.x, by * view.s + view.y]; },
     setBridge(list) { links = Array.isArray(list) ? list : []; },
     setVisible(v) { visible = v; if (v) { resize(); colors(); if (!raf) raf = requestAnimationFrame(frame); } },
     destroy() { visible = false; cancelAnimationFrame(raf); ro.disconnect(); canvas.remove(); },
