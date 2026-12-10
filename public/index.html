@@ -25,6 +25,7 @@
   --accent-line:color-mix(in srgb,var(--accent) 22%,transparent);
   --on-accent:#fff;
 
+  --alert:light-dark(#d6247f,#ff6fb0);      /* quem acabou de disparar o alerta sonoro */
   --warn:light-dark(#c98a00,#f6b100);        /* needs attention: only "precisa de você" and errors */
   --warn-tint:color-mix(in srgb,var(--warn) 11%,transparent);
   --warn-line:color-mix(in srgb,var(--warn) 38%,transparent);
@@ -246,6 +247,13 @@ aside.detail{border-left:1px solid var(--line);background:var(--surface-1);displ
 .tip{position:absolute;pointer-events:none;background:light-dark(#1f2530,#2a3548);color:#f3f3f5;border-radius:6px;padding:6px 10px;font-size:12px;max-width:280px;box-shadow:0 8px 24px -8px rgb(0 0 0 / .5);z-index:3}
 .tip b{display:block;font-weight:500;font-size:13px;margin-bottom:2px;overflow-wrap:anywhere}
 .tip .m{color:#c4c4ca}
+.row.alerted td{background:color-mix(in srgb,var(--alert) 11%,transparent)}
+.row.alerted td:first-child{box-shadow:inset 3px 0 0 var(--alert)}
+.albadge{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:9px;background:var(--alert);color:#fff;font-size:11px;font-weight:600;vertical-align:1px;animation:alp 1.2s ease-in-out infinite}
+@keyframes alp{50%{opacity:.55}}
+.bridgefeed{position:absolute;left:12px;bottom:10px;max-width:min(460px,calc(100% - 24px));display:flex;flex-direction:column;gap:4px;pointer-events:none;z-index:2}
+.bridgefeed div{background:color-mix(in srgb,var(--surface-1) 94%,transparent);border:1px solid var(--line);border-radius:6px;padding:4px 9px;font-size:12px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bridgefeed b{font-weight:500;color:var(--text-1)}.bridgefeed .u{color:var(--warn)}.bridgefeed .ar{color:var(--accent)}
 .stage .msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--text-2);text-align:center;padding:24px}
 @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--warn) 55%,transparent)}70%,100%{box-shadow:0 0 0 7px transparent}}
 @keyframes shimmer{to{background-position:-200% 0}}
@@ -291,6 +299,7 @@ aside.detail{border-left:1px solid var(--line);background:var(--surface-1);displ
       <div class="stage" id="stage" hidden>
         <div id="c3d" style="position:absolute;inset:0"></div>
         <div class="tip" id="tip" hidden></div>
+        <div class="bridgefeed" id="bfeed" aria-live="polite"></div>
         <div class="legend" aria-hidden="true"><span><i class="dot waiting"></i>Precisa de você</span><span><i class="dot busy"></i>Trabalhando</span><span><i class="dot idle"></i>Ocioso</span><span class="dim">mesas: subagentes</span></div>
         <div class="keys" aria-hidden="true"><span>arrastar mover</span><span>scroll zoom</span><span>duplo clique centralizar</span></div>
       </div>
@@ -406,9 +415,10 @@ function renderNav(){
 let MULTI=false;
 function rowHtml(s){
   const now=S.now, cur=s.current;
-  return `<tr class="row ${s.status==='ended'?'ended':''} ${s.status==='waiting'?'waiting-row':''}" data-id="${s.id}" tabindex="0" role="row" aria-selected="${s.id===sel}">
+  const al=ALERT.get(s.id);
+  return `<tr class="row ${s.status==='ended'?'ended':''} ${s.status==='waiting'?'waiting-row':''} ${al?'alerted':''}" data-id="${s.id}" tabindex="0" role="row" aria-selected="${s.id===sel}">
     <td><div class="st"><span class="dot ${s.status}"></span>${LBL[s.status]}</div></td>
-    <td><div class="cell-title">${esc(s.title)}</div><div class="cell-sub">${MULTI&&s.providerLabel?esc(s.providerLabel)+' · ':''}${esc(s.project)}${s.branch?' · '+esc(s.branch):''}${s.errors?` · <span class="err">${s.errors} erro${s.errors>1?'s':''}</span>`:''}</div></td>
+    <td><div class="cell-title">${esc(s.title)}${al?`<span class="albadge">🔔 ${al.kind==='waiting'?'precisa de você':'concluiu'}</span>`:''}</div><div class="cell-sub">${MULTI&&s.providerLabel?esc(s.providerLabel)+' · ':''}${esc(s.project)}${s.branch?' · '+esc(s.branch):''}${s.errors?` · <span class="err">${s.errors} erro${s.errors>1?'s':''}</span>`:''}</div></td>
     <td class="col-now">${cur?actHtml(cur.cat,cur.target,true,s.status):`<span class="dim">${s.status==='idle'?'aguardando próximo prompt':'—'}</span>`}</td>
     <td class="r num col-sub">${s.agentsRunning?`<span style="color:var(--working)">${s.agentsRunning} ativo${s.agentsRunning>1?'s':''}</span>`:`<span class="dim">${s.agentCount||'—'}</span>`}</td>
     <td class="r num col-tok">${fmtTok(s.tokens.in+s.tokens.out+s.tokens.cr+s.tokens.cw)}</td>
@@ -554,7 +564,7 @@ async function ensure3D(){
         tip.innerHTML=`<b>${esc(s.title)}</b><div class="m">${esc(s.project)} · ${LBL[s.status]}${HIDE?'':' · '+fmtCost(s.cost)}${s.agentCount?` · ${s.agentCount} subag.`:''}</div>${cur}`;
         tip.hidden=false;const W=$('stage').clientWidth;tip.style.left=Math.min(x+14,W-tip.offsetWidth-8)+'px';tip.style.top=Math.max(8,y-tip.offsetHeight-12)+'px'}
     });
-    C3.setVisible(viewMode==='3d');if(S)C3.update(visible(),sel);
+    C3.setVisible(viewMode==='3d');if(S){C3.update(visible(),sel);C3.setBridge(S.bridge||[]);C3.setAlerts(Object.fromEntries(ALERT))}
   }catch(err){
     console.error(err);$('stage').insertAdjacentHTML('beforeend','<div class="msg">Não foi possível iniciar a visão 3D: '+esc(String(err&&err.message||err))+'. Use a lista.</div>');
   }finally{c3Loading=false}
@@ -574,7 +584,7 @@ function togglePrivacy(){HIDE=!HIDE;localStorage.setItem('hideMoney',HIDE?'1':'0
 $('privacy').addEventListener('click',togglePrivacy);paintPrivacy();
 function render(){
   if(!S)return;
-  renderKpis();renderNav();renderRows();renderDetail();
+  syncAlerts();renderKpis();renderNav();renderRows();renderDetail();
   if(viewMode==='3d'&&C3)C3.update(visible(),sel);
   const title=project||'Todas as sessões';$('page-title').textContent=title;
   $('page-sub').textContent=`${visible().length} de ${S.sessions.length} sessões`;
@@ -633,13 +643,27 @@ $('alerts').onclick=async()=>{
     if('Notification' in window&&Notification.permission==='default')await Notification.requestPermission();beep([660,880])}
   localStorage.setItem('alerts',alertsOn?'1':'0');paintAlerts()};
 paintAlerts();
+// ALERT: sessões que acabaram de disparar o som → destacadas (rosa) na lista e no 3D até você abrir/clicar nelas (ou 2 min)
+const ALERT=new Map();
+const who=s=>`${s.project}${s.branch?' · '+s.branch:''} #${s.id.slice(0,4)}`;
+function syncAlerts(){let ch=false;
+  for(const [id,a] of ALERT)if(id===sel||Date.now()-a.ts>120e3||!S.sessions.some(s=>s.id===id)){ALERT.delete(id);ch=true}
+  C3?.setAlerts(Object.fromEntries(ALERT));if(ch)lastRowsSig='';return ch}
 function checkAlerts(){
   const cur=Object.fromEntries(S.sessions.map(s=>[s.id,s.status]));
   if(prev)for(const s of S.sessions){const p=prev[s.id];if(!p||p===s.status)continue;
-    if(s.status==='waiting'){beep([880,660,880]);notify('Precisa de você',`${s.project}: ${s.title}`)}
-    else if(s.status==='idle'&&(p==='busy'||p==='waiting')){beep([523,784]);notify('Agente concluiu',`${s.project}: ${s.title}`)}}
+    if(s.status==='waiting'){ALERT.set(s.id,{ts:Date.now(),kind:'waiting'});beep([880,660,880]);notify('Precisa de você',`${who(s)}: ${s.title}`)}
+    else if(s.status==='idle'&&(p==='busy'||p==='waiting')){ALERT.set(s.id,{ts:Date.now(),kind:'done'});beep([523,784]);notify('Agente concluiu',`${who(s)}: ${s.title}`)}}
   prev=cur;const n=S.sessions.filter(s=>s.status==='waiting').length;document.title=(n?`(${n}) `:'')+'Claude monitor'}
 
+/* ───────── Bridge: feed de mensagens entre sessões ───────── */
+function paintBridge(){
+  C3?.setBridge(S.bridge||[]);
+  const nm=full=>{const [id,ag]=String(full).split('/');if(ag){const s=S.sessions.find(x=>x.id===id),a=s&&(s.agentList||[]).find(x=>x.id===ag);return nm(id)+' › '+(a?(a.desc||a.type):ag.slice(0,6))}const s=S.sessions.find(x=>x.id===id);return s?(s.branch||s.project||s.title)+' #'+id.slice(0,4):(id==='externo'?'externo':id.slice(0,6))};
+  const last=(S.bridge||[]).filter(m=>S.now-m.ts<600e3).slice(-3);
+  const html=last.map(m=>`<div><span class="${m.readTs?'':'u'}">${m.readTs?'✓':'✉'}</span> <b>${esc(nm(m.from))}</b> <span class="ar">→</span> <b>${esc(nm(m.to))}</b>  ${esc(m.preview)}</div>`).join('');
+  if(html!==paintBridge.h){paintBridge.h=html;$('bfeed').innerHTML=html}
+}
 /* ───────── Live stream ───────── */
 function setConn(ok){connected=ok;const c=$('conn');c.className='conn '+(ok?'ok':'bad');c.lastElementChild.textContent=ok?'Ao vivo':'Reconectando…';$('banner').classList.toggle('show',!ok&&!!S)}
 const es=new EventSource('/events');
@@ -651,7 +675,7 @@ es.onmessage=m=>{
   if(!S.booted&&localStorage.getItem('view')==='3d')setView('3d');
   if(!S.booted){S.booted=1;const hid=location.hash.slice(1);if(hid&&S.sessions.some(s=>s.id===hid)){sel=hid;pollDetail()}}
   if(sel&&!S.sessions.some(s=>s.id===sel)){sel=null;D=null}
-  render();
+  render();paintBridge();
 };
 </script>
 </body>

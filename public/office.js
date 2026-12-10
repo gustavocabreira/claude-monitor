@@ -21,14 +21,14 @@ export function createOffice(container, { onSelect, onHover }) {
   container.appendChild(canvas);
   const ctx = canvas.getContext('2d');
 
-  let K = {}, groups = [], inactive = [], chips = [], rooms = [], bounds = { x0: -100, y0: -100, x1: 100, y1: 100 };
+  let alerts = {}, links = [], K = {}, groups = [], inactive = [], chips = [], rooms = [], bounds = { x0: -100, y0: -100, x1: 100, y1: 100 };
   let selId = null, hoverIt = null, visible = false, raf = 0, lastKey = '', userMoved = false, W = 600, H = 400, dpr = 1;
   const view = { x: 0, y: 0, s: 1 };
 
   function colors() {
     const g = n => cssRGB(n);
     K = { page: g('--surface-0'), card: g('--surface-1'), soft: g('--surface-2'), track: g('--surface-3'), line: g('--line-strong'),
-      t1: g('--text-1'), t2: g('--text-2'), t3: g('--text-3'), accent: g('--accent'), warn: g('--warn') };
+      t1: g('--text-1'), t2: g('--text-2'), t3: g('--text-3'), accent: g('--accent'), warn: g('--warn'), alert: g('--alert') };
   }
   colors();
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { colors(); });
@@ -174,6 +174,12 @@ export function createOffice(container, { onSelect, onHover }) {
     }
     if (sel || hov) { const q = [P(gx - .4, gy - .3), P(gx + 2.4, gy - .3), P(gx + 2.4, gy + 2.1), P(gx - .4, gy + 2.1)]; poly(q, css(sel ? K.accent : K.t2, sel ? .16 : .08), css(sel ? K.accent : K.t2, sel ? .9 : .5)); }
 
+    const al = it.mgr ? alerts[it.id] : null;                                    // alerta sonoro disparado por esta sessão
+    if (al && !ended) {
+      const ph = calm ? .5 : (t * .8) % 1, [fx, fy] = P(gx + 1, gy + 1.2, 0), rr = 30 + ph * 46;
+      ctx.strokeStyle = css(K.alert, .85 * (1 - ph) + .1); ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(fx, fy, rr, rr / 2, 0, 0, Math.PI * 2); ctx.stroke();
+      poly([P(gx - .5, gy - .4), P(gx + 2.5, gy - .4), P(gx + 2.5, gy + 2.2), P(gx - .5, gy + 2.2)], css(K.alert, .16), css(K.alert, .95));
+    }
     // mesa
     const wood = mix(K.track, K.t3, .22);
     box(gx, gy, 2, 1, 12, 0, css(shade(wood, .12)), css(shade(wood, -.25)), css(shade(wood, -.4)));
@@ -219,6 +225,12 @@ export function createOffice(container, { onSelect, onHover }) {
     }
     if (st === 'idle' && !calm) { ctx.fillStyle = css(K.t3, .8); ctx.font = '600 9px ui-sans-serif'; ctx.textAlign = 'left'; const z = (t * .5 + it.bob) % 1; ctx.globalAlpha = a * (1 - z); ctx.fillText('z', ax + 8 + z * 6, ay - 38 - z * 10); ctx.globalAlpha = a; }
 
+    if (al && !ended) {                                                            // selo rosa acima do monitor
+      const lb = `${al.kind === 'waiting' ? 'precisa de você' : 'concluiu'}`, by = myy - 14 - (calm ? 0 : Math.abs(Math.sin(t * 5)) * 4);
+      ctx.font = '700 11px ui-sans-serif, system-ui'; const w = ctx.measureText(lb).width + 18;
+      rrect(mx - w / 2, by - 11, w, 22, 11); ctx.fillStyle = css(K.alert); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(lb, mx, by + .5);
+    }
     ctx.globalAlpha = 1;
     it.bbox = [it.cx - 62, it.cy - 92, 140, 126];
   }
@@ -257,6 +269,44 @@ export function createOffice(container, { onSelect, onHover }) {
     ctx.globalAlpha = 1;
   }
 
+
+  // ───────── conexões (bridge): cartas voando entre as mesas dos gerentes ─────────
+  const LINK_TTL = 600e3, FLIGHT = 2500;
+  function drawLinks(t, calm) {
+    if (!links.length) return;
+    const now = Date.now(), pairs = new Map(), at = new Map();
+    for (const r of rooms) { at.set(r.id, [r.mgr.cx, r.mgr.cy - 74]); for (const d of r.desks) at.set(r.id + '/' + d.a.id, [d.cx, d.cy - 50]); }
+    const pos = id => at.get(id) || at.get(String(id).split('/')[0]);                                                   // subagente sem mesa → mesa do gerente
+    for (const m of links) {
+      if (now - m.ts > LINK_TTL || !pos(m.from) || !pos(m.to)) continue;
+      const k = m.from + '>' + m.to, p = pairs.get(k) || { from: m.from, to: m.to, n: 0, unread: 0, last: 0, flight: -1 };
+      p.n++; if (!m.readTs) p.unread++; p.last = Math.max(p.last, m.ts);
+      if (!m.readTs) p.flight = calm ? .5 : (t * .45 + m.id * .37) % 1; else if (now - m.ts < FLIGHT && p.flight < 0) p.flight = (now - m.ts) / FLIGHT;
+      pairs.set(k, p);
+    }
+    for (const p of pairs.values()) {
+      const [x0, y0] = pos(p.from), [x1, y1] = pos(p.to), cx = (x0 + x1) / 2, cy = Math.min(y0, y1) - 40 - Math.hypot(x1 - x0, y1 - y0) * .18;
+      const age = clamp((now - p.last) / LINK_TTL, 0, 1), a = p.unread ? 1 : .75 - age * .5;
+      ctx.lineCap = 'round'; ctx.strokeStyle = css(K.accent, .22 * a + .08); ctx.lineWidth = 5; ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cx, cy, x1, y1); ctx.stroke();                         // halo
+      ctx.strokeStyle = css(K.accent, a); ctx.lineWidth = 1.6; ctx.setLineDash([6, 5]); ctx.lineDashOffset = calm ? 0 : -t * 14;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cx, cy, x1, y1); ctx.stroke(); ctx.setLineDash([]);
+      const ang = Math.atan2(y1 - cy, x1 - cx);                                                                           // ponta da seta
+      ctx.fillStyle = css(K.accent, a); ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - 11 * Math.cos(ang - .45), y1 - 11 * Math.sin(ang - .45)); ctx.lineTo(x1 - 11 * Math.cos(ang + .45), y1 - 11 * Math.sin(ang + .45)); ctx.closePath(); ctx.fill();
+      for (const [x, y] of [[x0, y0], [x1, y1]]) { ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fillStyle = css(K.accent, a); ctx.fill(); }
+      if (p.flight >= 0) {                                                                                                // carta em trânsito
+        const u = p.flight, v = 1 - u, ex = v * v * x0 + 2 * v * u * cx + u * u * x1, ey = v * v * y0 + 2 * v * u * cy + u * u * y1;
+        rrect(ex - 9, ey - 6, 18, 12, 2.5); ctx.fillStyle = css(K.card); ctx.fill(); ctx.strokeStyle = css(K.accent); ctx.lineWidth = 1.4; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(ex - 8, ey - 5); ctx.lineTo(ex, ey + 1); ctx.lineTo(ex + 8, ey - 5); ctx.stroke();
+      }
+      if (p.unread || p.n > 1) {                                                                                          // contador no destino
+        const lb = p.unread ? `✉ ${p.unread}` : `${p.n}×`; ctx.font = '700 10px ui-sans-serif, system-ui'; const w = ctx.measureText(lb).width + 12;
+        rrect(x1 + 8, y1 - 22, w, 16, 8); ctx.fillStyle = css(p.unread ? K.warn : K.card, .97); ctx.fill(); ctx.strokeStyle = css(p.unread ? K.warn : K.line); ctx.lineWidth = 1; ctx.stroke();
+        ctx.fillStyle = p.unread ? '#17171a' : css(K.t2); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(lb, x1 + 14, y1 - 13.5);
+      }
+    }
+  }
+
   const VERBS = { read: 'lendo', edit: 'editando', write: 'criando', run: 'rodando', search: 'buscando', web: 'consultando', agent: 'delegando', skill: 'invocando', ask: 'perguntando', other: 'usando' };
 
 
@@ -293,6 +343,7 @@ export function createOffice(container, { onSelect, onHover }) {
       [...r.desks].sort((a, b) => (a.gx + a.gy) - (b.gx + b.gy)).forEach(d => drawDesk(d, t, calm));
       if (r.over) { const [ox, oy] = P(r.gx + r.w - 1.5, r.gy + r.d - .8, 0); ctx.font = '600 11px ui-sans-serif, system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = css(K.accent); ctx.fillText(`+${r.over}`, ox, oy); }
     }
+    drawLinks(t, calm);
     ctx.restore();
     drawChips();
     if (!rooms.length) { ctx.fillStyle = css(K.t3); ctx.font = '14px ui-sans-serif, system-ui'; ctx.textAlign = 'center'; ctx.fillText(inactive.length ? 'Nenhuma sessão aberta — veja as encerradas abaixo' : 'Nenhuma sessão para mostrar', W / 2, H / 2); }
@@ -341,6 +392,8 @@ export function createOffice(container, { onSelect, onHover }) {
 
   return {
     update,
+    setAlerts(o) { alerts = o || {}; },
+    setBridge(list) { links = Array.isArray(list) ? list : []; },
     setVisible(v) { visible = v; if (v) { resize(); colors(); if (!raf) raf = requestAnimationFrame(frame); } },
     destroy() { visible = false; cancelAnimationFrame(raf); ro.disconnect(); canvas.remove(); },
   };

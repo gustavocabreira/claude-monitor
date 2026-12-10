@@ -3,10 +3,12 @@
 // e envia o estado ao navegador por SSE. Contrato dos provedores: docs/PROVIDERS.md.
 const fs = require('fs'), path = require('path'), http = require('http');
 const { createRegistry } = require('./providers');
+const { createBroker } = require('./bridge/broker');
 
 const PORT = +process.env.PORT || 7777;
 const POLL_MS = 1000;
 const registry = createRegistry();
+const broker = createBroker();
 
 const rank = s => ({ waiting: 0, busy: 1, idle: 2 }[s.status] ?? 3);
 
@@ -18,7 +20,28 @@ function snapshot() {
     delete s.daily;
   }
   all.sort((a, b) => (rank(a) - rank(b)) || b.lastTs - a.lastTs);
-  return { now, sessions: all.slice(0, 60), daily };
+  return { now, sessions: all.slice(0, 60), daily, bridge: broker.recent() };
+}
+
+// ── Bridge: API local para sessões trocarem mensagens (usada pelo MCP e pelo hook em bridge/) ──
+const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
+function bridgeApi(req, res) {
+  // defesa contra páginas web externas (CSRF) e DNS rebinding: só aceita Host/Origin locais
+  const local = h => !h || /^(https?:\/\/)?(localhost|127\.0\.0\.1)(:\d+)?$/.test(h);
+  if (!local(req.headers.host) || !local(req.headers.origin)) return json(res, 403, { error: 'origem não permitida' });
+  const u = new URL(req.url, 'http://x'), route = u.pathname.replace('/api/bridge/', ''), live = () => registry.sessions().filter(s => s.status !== 'ended');
+  if (req.method === 'GET' && route === 'peers') return json(res, 200, live().flatMap(s => [{ id: s.id, title: s.title, project: s.project, branch: s.branch, cwd: s.cwd, status: s.status },
+    ...(s.agentList || []).filter(a => a.running).map(a => ({ id: s.id + '/' + a.id, title: a.desc || a.type, project: s.project, branch: s.branch, cwd: s.cwd, status: 'busy', subagent: a.type || 'subagente' }))]));
+  if (req.method === 'GET' && route === 'inbox') return json(res, 200, broker.inbox(u.searchParams.get('to'), registry.sessions(), u.searchParams.get('peek') !== '1'));
+  if (req.method === 'POST' && route === 'send') {
+    let body = ''; req.on('data', c => { body += c; if (body.length > 20000) req.destroy(); });
+    return req.on('end', () => {
+      let d; try { d = JSON.parse(body); } catch { return json(res, 400, { error: 'JSON inválido' }); }
+      const r = broker.send(d || {}, live());
+      json(res, r.error ? 400 : 200, r.error ? r : { ok: true, id: r.message.id });
+    });
+  }
+  json(res, 404, { error: 'rota desconhecida' });
 }
 
 const clients = new Set();
@@ -29,6 +52,7 @@ http.createServer((req, res) => {
     clients.add(res); req.on('close', () => clients.delete(res));
     res.write(`data: ${JSON.stringify(snapshot())}\n\n`); return;
   }
+  if (req.url.startsWith('/api/bridge/')) return bridgeApi(req, res);
   const m = req.url.match(/^\/api\/session\/([\w:.-]+)$/);
   if (m) { const d = registry.detail(m[1]); res.writeHead(d ? 200 : 404, { 'content-type': 'application/json' }); return res.end(JSON.stringify(d || {})); }
   const f = req.url === '/' ? 'index.html' : req.url.replace(/[^\w.\-]/g, '');
